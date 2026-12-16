@@ -137,6 +137,15 @@ header{
  pointer-events:none;
  z-index:0;
  }
+ #voiceToggle{
+  background:#263653;
+  color:white;
+  border:1px solid #287bff;
+  border-radius:12px;
+  padding:10px;
+  font-size:13px;
+  cursor:pointer;
+ }
  
 </style>
 </head>
@@ -153,8 +162,8 @@ header{
 <input id="question" placeholder="এখানে প্রশ্ন লেখো...">
 
 <button class="send-btn" onclick="send()">↑</button>
-<button class="voice-btn" onclick="voice()">🎤</button>
- 
+<button class="voice-btn" onclick="voice()">🎤</button> 
+ <button id="voiceToggle" onclick="toggleNanoVoice()">🔊 Voice ON</button>
 </footer>
 
 <script>
@@ -273,7 +282,16 @@ function clearMemory(){
  showWelcome();
 }
 let nanoVoiceEnabled = true;
+function toggleNanoVoice(){
+  nanoVoiceEnabled = !nanoVoiceEnabled;
 
+  if(!nanoVoiceEnabled){
+    window.speechSynthesis.cancel();
+  }
+
+  document.getElementById("voiceToggle").textContent =
+    nanoVoiceEnabled ? "🔊 Voice ON" : "🔇 Voice OFF";
+}
 
 function speak(text){
   if(!nanoVoiceEnabled) return;
