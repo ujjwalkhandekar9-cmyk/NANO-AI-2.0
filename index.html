@@ -137,15 +137,16 @@ header{
  pointer-events:none;
  z-index:0;
  }
- #voiceToggle{
+#voiceToggle{
   background:#263653;
   color:white;
   border:1px solid #287bff;
-  border-radius:12px;
-  padding:10px;
-  font-size:13px;
+  border-radius:10px;
+  padding:8px;
+  font-size:12px;
   cursor:pointer;
- }
+  margin-left:6px;
+}
  
 </style>
 </head>
@@ -153,7 +154,8 @@ header{
 
 <header>
 <span>NANO AI</span>
-<button id="clear" onclick="clearMemory()">Memory মুছুন</button>
+<button id="clear" onclick="clearMemory()">Memory Delete</button>
+ <button id="voiceToggle" onclick="toggleNanoVoice()">🔊 Voice ON</button>
 </header>
 
 <div id="chat"></div>
