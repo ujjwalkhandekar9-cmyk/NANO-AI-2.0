@@ -1,0 +1,13 @@
+{
+  "background_color": "#0b1020",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "NANO-AI",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "NANO",
+  "start_url": "/",
+  "theme_color": "#172943",
+  "id": "nano-ai",
+  "description": "NANO AI - Your Personal Bengali and English AI Assistant"
+}
