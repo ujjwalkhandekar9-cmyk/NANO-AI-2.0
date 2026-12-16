@@ -48,6 +48,30 @@ button{
  padding:12px 14px;background:#1686ce;
  color:white;font-size:16px;
 }
+ 
+.send-btn{
+  width:48px;
+  height:48px;
+  border:none;
+  border-radius:50%;
+  background:linear-gradient(135deg,#287bff,#8b5cf6);
+  color:white;
+  font-size:30px;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.voice-btn{
+  width:48px;
+  height:48px;
+  border:none;
+  border-radius:50%;
+  background:#263653;
+  color:white;
+  font-size:22px;
+  cursor:pointer;
+}
+ 
 </style>
 </head>
 <body>
@@ -61,8 +85,10 @@ button{
 
 <footer>
 <input id="question" placeholder="এখানে প্রশ্ন লেখো...">
-<button onclick="send()">পাঠাও</button>
-<button onclick="voice()">🎤</button>
+
+<button class="send-btn" onclick="send()">↑</button>
+<button class="voice-btn" onclick="voice()">🎤</button>
+ 
 </footer>
 
 <script>
