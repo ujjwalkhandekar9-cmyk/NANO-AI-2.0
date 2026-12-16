@@ -156,7 +156,7 @@ async function send(){
    }
 
    loading.textContent = answer;
-
+   speak(answer);
    history.push({
      role:"assistant",
      content:answer
@@ -179,7 +179,25 @@ function clearMemory(){
  chat.innerHTML = "";
  showWelcome();
 }
+let nanoVoiceEnabled = true;
 
+function speak(text){
+  if(!nanoVoiceEnabled) return;
+
+  if(!("speechSynthesis" in window)){
+    alert("এই Browser-এ Voice Reply পাওয়া যাচ্ছে না।");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = "bn-IN";
+  speech.rate = 1;
+  speech.pitch = 1;
+
+  window.speechSynthesis.speak(speech);
+}
 function voice(){
  const Speech =
   window.SpeechRecognition ||
