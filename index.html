@@ -147,6 +147,39 @@ header{
   cursor:pointer;
   margin-left:6px;
 }
+ .upload-menu{
+  position:relative;
+  display:flex;
+  align-items:center;
+}
+
+.plus-btn{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  background:#263653;
+  color:white;
+  font-size:28px;
+  padding:0;
+}
+
+#uploadOptions{
+  position:absolute;
+  bottom:55px;
+  left:0;
+  background:#263653;
+  padding:8px;
+  border-radius:12px;
+  width:120px;
+  z-index:1000;
+}
+
+#uploadOptions button{
+  display:block;
+  width:100%;
+  margin:4px 0;
+  font-size:13px;
+}
  
 </style>
 </head>
@@ -160,39 +193,40 @@ header{
 
 <div id="chat"></div>
 
+
 <footer>
-<input id="question" placeholder="এখানে প্রশ্ন লেখো...">
-<input
-  type="file"
-  id="imageUpload"
-  accept="image/*"
-  onchange="handleImageUpload(event)"
-  style="display:none"
->
-
-<button onclick="document.getElementById('imageUpload').click()">
   <div class="upload-menu">
-  <button type="button" class="plus-btn"
-    onclick="toggleUploadMenu()">＋</button>
+    <button type="button" class="plus-btn"
+      onclick="toggleUploadMenu()">＋</button>
 
-  <div id="uploadOptions" style="display:none">
-    <button type="button"
-      onclick="document.getElementById('imageUpload').click()">
-      🖼️ Image
-    </button>
-    <button type="button"
-      onclick="document.getElementById('pdfUpload').click()">
-      📄 PDF
-    </button>
+    <div id="uploadOptions" style="display:none">
+      <button type="button"
+        onclick="document.getElementById('imageUpload').click()">
+        🖼️ Image
+      </button>
+
+      <button type="button"
+        onclick="document.getElementById('pdfUpload').click()">
+        📄 PDF
+      </button>
+    </div>
   </div>
-</div>
 
-<input type="file" id="pdfUpload"
-  accept="application/pdf" style="display:none">
-</button>
-<button class="send-btn" onclick="send()">↑</button>
-<button class="voice-btn" onclick="voice()">🎤</button>
+  <input id="question" placeholder="এখানে প্রশ্ন লেখো...">
+
+  <input type="file" id="imageUpload"
+    accept="image/*"
+    onchange="handleImageUpload(event)"
+    style="display:none">
+
+  <input type="file" id="pdfUpload"
+    accept="application/pdf"
+    style="display:none">
+
+  <button class="send-btn" onclick="send()">↑</button>
+  <button class="voice-btn" onclick="voice()">🎤</button>
 </footer>
+ 
 
 <script>
 const API =
