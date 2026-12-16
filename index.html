@@ -110,6 +110,19 @@ header{
  border-bottom:1px solid rgba(80,150,255,0.3);
  box-shadow:0 0 20px rgba(40,100,255,0.2);
 }
+ body::after{
+ content:"NANO AI";
+ position:fixed;
+ top:50%;
+ left:50%;
+ transform:translate(-50%,-50%);
+ font-size:clamp(55px,14vw,110px);
+ font-weight:900;
+ color:rgba(100,160,255,0.07);
+ white-space:nowrap;
+ pointer-events:none;
+ z-index:0;
+ }
  
 </style>
 </head>
