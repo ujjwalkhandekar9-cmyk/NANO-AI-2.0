@@ -87,7 +87,7 @@ async function send(){
  chat.appendChild(loading);
 
  try{
-   const response=await fetch("/api/chat",{
+   const response=await fetch("https://nano-ai-server.ujjwalkhandekar9.workers.dev",{
      method:"POST",
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({message:q})
