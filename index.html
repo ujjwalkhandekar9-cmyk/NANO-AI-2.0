@@ -171,7 +171,24 @@ header{
 >
 
 <button onclick="document.getElementById('imageUpload').click()">
-  📷
+  <div class="upload-menu">
+  <button type="button" class="plus-btn"
+    onclick="toggleUploadMenu()">＋</button>
+
+  <div id="uploadOptions" style="display:none">
+    <button type="button"
+      onclick="document.getElementById('imageUpload').click()">
+      🖼️ Image
+    </button>
+    <button type="button"
+      onclick="document.getElementById('pdfUpload').click()">
+      📄 PDF
+    </button>
+  </div>
+</div>
+
+<input type="file" id="pdfUpload"
+  accept="application/pdf" style="display:none">
 </button>
 <button class="send-btn" onclick="send()">↑</button>
 <button class="voice-btn" onclick="voice()">🎤</button>
