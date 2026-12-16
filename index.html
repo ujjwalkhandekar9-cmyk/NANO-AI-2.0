@@ -12,18 +12,23 @@ body{
  font-family:Arial,sans-serif;
 }
 header{
- padding:18px;background:#172943;
+ padding:16px;background:#172943;
  display:flex;justify-content:space-between;
- font-size:22px;font-weight:bold;
+ align-items:center;font-size:21px;font-weight:bold;
+}
+#clear{
+ font-size:12px;padding:9px;
+ background:#a83242;
 }
 #chat{
- height:calc(100dvh - 145px);
+ height:calc(100dvh - 155px);
  overflow-y:auto;padding:15px;
 }
 .msg{
  padding:13px 16px;margin:12px 0;
  border-radius:18px;max-width:88%;
  line-height:1.6;white-space:pre-wrap;
+ overflow-wrap:anywhere;
 }
 .user{background:#1766a5;margin-left:auto}
 .bot{background:#1c2d48;margin-right:auto}
@@ -33,14 +38,14 @@ footer{
  display:flex;gap:8px;
 }
 input{
- flex:1;min-width:0;padding:15px;
+ flex:1;min-width:0;padding:14px;
  border-radius:14px;border:1px solid #52647e;
  background:#1b2940;color:white;font-size:16px;
 }
 button{
  border:0;border-radius:13px;
- padding:12px 15px;background:#1686ce;
- color:white;font-size:17px;
+ padding:12px 14px;background:#1686ce;
+ color:white;font-size:16px;
 }
 </style>
 </head>
@@ -48,15 +53,10 @@ button{
 
 <header>
 <span>NANO AI</span>
-<span>● ONLINE</span>
+<button id="clear" onclick="clearMemory()">Memory মুছুন</button>
 </header>
 
-<div id="chat">
-<div class="msg bot">
-হ্যালো! আমি NANO AI।
-আমাকে বাংলায় অথবা ইংরেজিতে প্রশ্ন করো।
-</div>
-</div>
+<div id="chat"></div>
 
 <footer>
 <input id="question" placeholder="এখানে প্রশ্ন লেখো...">
@@ -65,61 +65,145 @@ button{
 </footer>
 
 <script>
-const chat=document.getElementById("chat");
-const input=document.getElementById("question");
+const API =
+"https://nano-ai-server.ujjwalkhandekar9.workers.dev";
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("question");
+
+let history = [];
+
+try {
+ history = JSON.parse(
+   localStorage.getItem("nano_memory") || "[]"
+ );
+ if (!Array.isArray(history)) history = [];
+} catch(e) {
+ history = [];
+}
+
+function saveMemory(){
+ history = history.slice(-20);
+ localStorage.setItem(
+   "nano_memory",
+   JSON.stringify(history)
+ );
+}
 
 function message(text,type){
- const div=document.createElement("div");
- div.className="msg "+type;
- div.textContent=text;
+ const div = document.createElement("div");
+ div.className = "msg " + type;
+ div.textContent = text;
  chat.appendChild(div);
- chat.scrollTop=chat.scrollHeight;
+ chat.scrollTop = chat.scrollHeight;
+ return div;
+}
+
+function showWelcome(){
+ message(
+  "হ্যালো! আমি NANO AI।\nআমাকে বাংলায় অথবা ইংরেজিতে প্রশ্ন করো।",
+  "bot"
+ );
+}
+
+function loadMemory(){
+ chat.innerHTML = "";
+ if(history.length === 0){
+   showWelcome();
+   return;
+ }
+ history.forEach(item=>{
+   message(
+     item.content,
+     item.role === "user" ? "user" : "bot"
+   );
+ });
+ chat.scrollTop = chat.scrollHeight;
 }
 
 async function send(){
- const q=input.value.trim();
+ const q = input.value.trim();
  if(!q)return;
- input.value="";
+
+ input.value = "";
+
+ history.push({role:"user",content:q});
+ saveMemory();
+
  message(q,"user");
- const loading=document.createElement("div");
- loading.className="msg bot";
- loading.textContent="NANO ভাবছে...";
- chat.appendChild(loading);
+
+ const loading = message("NANO ভাবছে...","bot");
 
  try{
-   const response=await fetch("https://nano-ai-server.ujjwalkhandekar9.workers.dev",{
+   const response = await fetch(API,{
      method:"POST",
      headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({message:q})
+     body:JSON.stringify({
+       messages:history.slice(-20)
+     })
    });
-   if(!response.ok)throw new Error("Server error");
-   const data=await response.json();
-   loading.textContent=data.reply || "উত্তর পাওয়া যায়নি।";
+
+   const data = await response.json();
+
+   if(!response.ok){
+     throw new Error(data.error || "Server error");
+   }
+
+   const answer = data.reply || data.response;
+
+   if(!answer){
+     throw new Error("AI উত্তর পাওয়া যায়নি");
+   }
+
+   loading.textContent = answer;
+
+   history.push({
+     role:"assistant",
+     content:answer
+   });
+
+   saveMemory();
+
  }catch(e){
-   loading.textContent=
-   "NANO Server এখনো সংযুক্ত হয়নি। Backend সেটআপ প্রয়োজন।";
+   loading.textContent =
+     "NANO Error: " + e.message;
  }
- chat.scrollTop=chat.scrollHeight;
+ chat.scrollTop = chat.scrollHeight;
+}
+
+function clearMemory(){
+ if(!confirm("সব পুরোনো কথোপকথন মুছবে?"))return;
+
+ history = [];
+ localStorage.removeItem("nano_memory");
+ chat.innerHTML = "";
+ showWelcome();
 }
 
 function voice(){
- const Speech=window.SpeechRecognition ||
- window.webkitSpeechRecognition;
+ const Speech =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
  if(!Speech){
- alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
- return;
+   alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
+   return;
  }
- const rec=new Speech();
- rec.lang="bn-IN";
- rec.onresult=e=>{
- input.value=e.results[0][0].transcript;
+
+ const rec = new Speech();
+ rec.lang = "bn-IN";
+ rec.onresult = e=>{
+   input.value = e.results[0][0].transcript;
  };
  rec.start();
 }
 
 input.addEventListener("keydown",e=>{
- if(e.key==="Enter")send();
+ if(e.key === "Enter")send();
 });
+
+loadMemory();
 </script>
+
 </body>
 </html>
