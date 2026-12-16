@@ -9,8 +9,18 @@
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#0b1020;color:white;
+ margin:0;
+ background:linear-gradient(-45deg,#080d24,#101b3d,#24104a,#071b35);
+ background-size:400% 400%;
+ animation:aiBackground 12s ease infinite;
+ color:white;
  font-family:Arial,sans-serif;
+}
+
+@keyframes aiBackground{
+ 0%{background-position:0% 50%}
+ 50%{background-position:100% 50%}
+ 100%{background-position:0% 50%}
 }
 header{
  padding:16px;background:#172943;
