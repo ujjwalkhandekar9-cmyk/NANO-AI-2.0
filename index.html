@@ -390,6 +390,12 @@ loadMemory();
 
   reader.readAsDataURL(file);
  }
+ function toggleUploadMenu(){
+  const menu = document.getElementById("uploadOptions");
+
+  menu.style.display =
+    menu.style.display === "none" ? "block" : "none";
+ }
 </script>
 
 </body>
