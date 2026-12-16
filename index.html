@@ -162,7 +162,17 @@ header{
 
 <footer>
 <input id="question" placeholder="এখানে প্রশ্ন লেখো...">
+<input
+  type="file"
+  id="imageUpload"
+  accept="image/*"
+  onchange="handleImageUpload(event)"
+  style="display:none"
+>
 
+<button onclick="document.getElementById('imageUpload').click()">
+  📷
+</button>
 <button class="send-btn" onclick="send()">↑</button>
 <button class="voice-btn" onclick="voice()">🎤</button>
 </footer>
@@ -339,6 +349,30 @@ input.addEventListener("keydown",e=>{
 });
 
 loadMemory();
+ function handleImageUpload(event){
+  const file = event.target.files[0];
+
+  if(!file) return;
+
+  if(!file.type.startsWith("image/")){
+    alert("শুধু ছবি আপলোড করা যাবে");
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = function(){
+    const image = document.createElement("img");
+    image.src = reader.result;
+    image.style.maxWidth = "200px";
+    image.style.borderRadius = "12px";
+    image.style.display = "block";
+
+    document.getElementById("chat").appendChild(image);
+  };
+
+  reader.readAsDataURL(file);
+ }
 </script>
 
 </body>
