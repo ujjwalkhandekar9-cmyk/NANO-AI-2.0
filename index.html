@@ -201,11 +201,11 @@ header{
 
 @keyframes voicePulse{
  from{
-  transform:scale(.85);
+  transform:translate(-50%,-50%) scale(.85);
   box-shadow:0 0 15px #287bff;
  }
  to{
-  transform:scale(1.15);
+  transform:translate(-50%,-50%) scale(1.15);
   box-shadow:0 0 45px #8b5cf6;
  }
 }
@@ -213,17 +213,17 @@ header{
 #voiceOrb{
  position:fixed;
  left:50%;
- top:50%;
+ top:40%;
  transform:translate(-50%,-50%);
  z-index:9999;
  margin:0;
  pointer-events:none;
 }
-
-#voiceOrb.active{
+ #voiceOrb.active{
  display:flex;
  animation:voicePulse 1s infinite alternate;
-}
+ }
+ 
  
  
 </style>
