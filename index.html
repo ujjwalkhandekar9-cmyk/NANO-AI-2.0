@@ -255,14 +255,65 @@ function saveMemory(){
  );
 }
 
+
 function message(text,type){
  const div = document.createElement("div");
  div.className = "msg " + type;
- div.textContent = text;
+
+ if(type === "bot"){
+   const parts = text.split(/(```[\s\S]*?```)/g);
+
+   parts.forEach(part=>{
+     if(/^```[\s\S]*```$/.test(part)){
+       const code = part
+         .replace(/^```[^\n]*\n?/, "")
+         .replace(/```$/, "");
+
+       const wrapper = document.createElement("div");
+       wrapper.style.marginTop = "10px";
+
+       const copyBtn = document.createElement("button");
+       copyBtn.textContent = "📋 Copy";
+       copyBtn.style.marginBottom = "8px";
+       copyBtn.onclick = async ()=>{
+         try{
+           await navigator.clipboard.writeText(code);
+           copyBtn.textContent = "✅ Copied";
+           setTimeout(()=>copyBtn.textContent="📋 Copy",1500);
+         }catch(e){
+           copyBtn.textContent = "Copy failed";
+         }
+       };
+
+       const pre = document.createElement("pre");
+       pre.style.whiteSpace = "pre";
+       pre.style.overflowX = "auto";
+       pre.style.background = "#080f20";
+       pre.style.padding = "12px";
+       pre.style.borderRadius = "10px";
+
+       const codeEl = document.createElement("code");
+       codeEl.textContent = code;
+
+       pre.appendChild(codeEl);
+       wrapper.appendChild(copyBtn);
+       wrapper.appendChild(pre);
+       div.appendChild(wrapper);
+     }else{
+       const p = document.createElement("div");
+       p.textContent = part;
+       div.appendChild(p);
+     }
+   });
+ }else{
+   div.textContent = text;
+ }
+
  chat.appendChild(div);
  chat.scrollTop = chat.scrollHeight;
  return div;
 }
+ 
 
 function showWelcome(){
  message(
@@ -320,7 +371,8 @@ async function send(){
      throw new Error("AI উত্তর পাওয়া যায়নি");
    }
 
-   loading.textContent = answer;
+   const newMessage = message(answer,"bot");
+loading.remove();
    speak(answer);
    history.push({
      role:"assistant",
