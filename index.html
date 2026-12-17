@@ -655,14 +655,6 @@ async function voice(){
 
  rec.start();
 }
- 
-
- }catch(error){
-  alert("Microphone permission দিন।");
-  orb.classList.remove("active");
- }
-}
- 
 
 input.addEventListener("keydown",e=>{
  if(e.key === "Enter")send();
