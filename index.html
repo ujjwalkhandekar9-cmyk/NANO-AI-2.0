@@ -181,6 +181,36 @@ header{
   font-size:13px;
 }
  
+#voiceOrb{
+ display:none;
+ width:110px;
+ height:110px;
+ margin:18px auto;
+ border-radius:50%;
+ background:radial-gradient(circle,#a78bfa,#287bff,#101b3d);
+ box-shadow:0 0 25px #287bff,0 0 55px #8b5cf6;
+ align-items:center;
+ justify-content:center;
+ font-size:38px;
+}
+
+#voiceOrb.active{
+ display:flex;
+ animation:voicePulse 1s infinite alternate;
+}
+
+@keyframes voicePulse{
+ from{
+  transform:scale(.85);
+  box-shadow:0 0 15px #287bff;
+ }
+ to{
+  transform:scale(1.15);
+  box-shadow:0 0 45px #8b5cf6;
+ }
+}
+ 
+ 
 </style>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
@@ -193,6 +223,7 @@ header{
 </header>
 
 <div id="chat"></div>
+ <div id="voiceOrb">🎤</div>
 
 
 <footer>
@@ -430,23 +461,51 @@ function speak(text){
   window.speechSynthesis.speak(speech);
 }
  
+
 function voice(){
  const Speech =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
  if(!Speech){
-   alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
-   return;
+  alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
+  return;
  }
 
+ const orb = document.getElementById("voiceOrb");
  const rec = new Speech();
+
  rec.lang = "bn-IN";
+ rec.continuous = false;
+ rec.interimResults = true;
+
+ orb.classList.add("active");
+ orb.textContent = "🎤";
+
  rec.onresult = e=>{
-   input.value = e.results[0][0].transcript;
+  let text = "";
+
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   text += e.results[i][0].transcript;
+  }
+
+  if(e.results[e.results.length-1].isFinal){
+   input.value = text.trim();
+   if(input.value) send();
+  }
  };
+
+ rec.onerror = e=>{
+  console.log("Voice Error:",e.error);
+ };
+
+ rec.onend = ()=>{
+  orb.classList.remove("active");
+ };
+
  rec.start();
 }
+ 
 
 input.addEventListener("keydown",e=>{
  if(e.key === "Enter")send();
