@@ -612,90 +612,50 @@ function speak(text){
 }
  
 
-async function voice(){
+
+function voice(){
  const Speech =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
  if(!Speech){
-  alert("Voice Input পাওয়া যাচ্ছে না।");
+  alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
   return;
  }
 
  const orb = document.getElementById("voiceOrb");
+ const rec = new Speech();
 
- let stream, audioContext, analyser, frame;
+ rec.lang = "bn-IN";
+ rec.continuous = false;
+ rec.interimResults = true;
 
- try{
-  stream = await navigator.mediaDevices.getUserMedia({
-   audio:true
-  });
+ orb.classList.add("active");
 
-  audioContext = new AudioContext();
-  analyser = audioContext.createAnalyser();
-  analyser.fftSize = 256;
+ rec.onresult = e=>{
+  const result = e.results[e.results.length-1];
 
-  const source = audioContext.createMediaStreamSource(stream);
-  source.connect(analyser);
+  if(result.isFinal){
+   input.value = result[0].transcript.trim();
 
-  const data = new Uint8Array(analyser.fftSize);
-
-  orb.classList.add("active");
-
-  function animate(){
- analyser.getByteTimeDomainData(data);
-
- let volume = 0;
-
- for(let i=0;i<data.length;i++){
-  const v = (data[i]-128)/128;
-  volume += v*v;
- }
-
- volume = Math.sqrt(volume/data.length);
-
- const scale = 1 + Math.min(volume*3,0.35);
-
- orb.style.transform =
-  `translate(-50%,-50%) scale(${scale})`;
-
- orb.style.boxShadow =
-  `0 0 ${20+volume*150}px #287bff,
-   0 0 ${40+volume*200}px #8b5cf6`;
-
- frame = requestAnimationFrame(animate);
-}
-
-animate();
-
-  const rec = new Speech();
-  rec.lang = "bn-IN";
-  rec.continuous = false;
-  rec.interimResults = true;
-
-  rec.onresult = e=>{
-   const result = e.results[e.results.length-1];
-
-   if(result.isFinal){
-    input.value = result[0].transcript.trim();
-    if(input.value) send();
+   if(input.value){
+    send();
    }
-  };
-
-  rec.onend = cleanup;
-  rec.onerror = cleanup;
-
-  function cleanup(){
-   cancelAnimationFrame(frame);
-   stream.getTracks().forEach(track=>track.stop());
-   audioContext.close();
-
-   orb.classList.remove("active");
-   orb.style.transform =
-    "translate(-50%,-50%) scale(1)";
   }
+ };
 
-  rec.start();
+ rec.onend = ()=>{
+  orb.classList.remove("active");
+ };
+
+ rec.onerror = e=>{
+  orb.classList.remove("active");
+  alert("Voice Error: " + e.error);
+ };
+
+ rec.start();
+}
+ 
 
  }catch(error){
   alert("Microphone permission দিন।");
