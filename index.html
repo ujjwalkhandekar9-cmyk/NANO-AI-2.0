@@ -506,8 +506,18 @@ async function send(){
      method:"POST",
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({
-       messages:history.slice(-20)
-     })
+  messages:[
+    {
+      role:"system",
+      content:`বর্তমান স্থানীয় তারিখ: ${(await getMobileDateTime()).date}
+বর্তমান স্থানীয় সময়: ${(await getMobileDateTime()).time}
+Time Zone: ${(await getMobileDateTime()).timeZone}
+
+তারিখ বা সময় জানতে চাইলে এই তথ্য ব্যবহার করবে। অনুমান করে তারিখ বলবে না।`
+    },
+    ...history.slice(-20)
+  ]
+})
    });
 
    const data = await response.json();
@@ -806,6 +816,26 @@ async function readPDF(file){
 }
  
 </script>
+<script>
+async function getMobileDateTime(){
 
+  const now = new Date();
+
+  const timeZone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const date = new Intl.DateTimeFormat("bn-BD", {
+    dateStyle: "full",
+    timeZone
+  }).format(now);
+
+  const time = new Intl.DateTimeFormat("bn-BD", {
+    timeStyle: "medium",
+    timeZone
+  }).format(now);
+
+  return { date, time, timeZone };
+}
+</script>
 </body>
 </html>
