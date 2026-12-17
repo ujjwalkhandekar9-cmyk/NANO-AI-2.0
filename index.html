@@ -521,7 +521,43 @@ Time Zone: ${(await getMobileDateTime()).timeZone}
    });
 
    const data = await response.json();
+const d = await getMobileDateTime();
 
+const askDate =
+ /date today|today's date|what date|আজ কত তারিখ|আজকের তারিখ/i.test(q);
+
+const askTime =
+ /what time|current time|time now|এখন কয়টা|এখন কয়টা|বর্তমান সময়|বর্তমান সময়/i.test(q);
+
+const askDay =
+ /what day|which day|আজ কী বার|আজ কি বার|আজকের বার/i.test(q);
+
+if(askDate || askTime || askDay){
+
+ let result = "";
+
+ if(askDate || askDay){
+  result += "আজ " + d.date + "। ";
+ }
+
+ if(askTime){
+  result += "এখন সময় " + d.time + "। ";
+ }
+
+ const finalAnswer = result.trim();
+
+ loading.remove();
+ message(finalAnswer,"bot");
+
+ history.push({
+  role:"assistant",
+  content:finalAnswer
+ });
+
+ saveMemory();
+ speak(finalAnswer);
+ return;
+}
    if(!response.ok){
      throw new Error(data.error || "Server error");
    }
