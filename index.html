@@ -450,7 +450,7 @@ function message(text,type){
      }
    });
  }else{
-   div.textContent = text;
+   div.innerHTML = text.replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
  }
 
  chat.appendChild(div);
