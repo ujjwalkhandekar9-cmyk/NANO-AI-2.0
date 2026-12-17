@@ -196,7 +196,7 @@ header{
 
 #voiceOrb.active{
  display:flex;
- animation:voicePulse 1s infinite alternate;
+ transition:transform 0.05s linear;
 }
 
 @keyframes voicePulse{
@@ -221,7 +221,7 @@ header{
 }
  #voiceOrb.active{
  display:flex;
- animation:voicePulse 1s infinite alternate;
+ transition:transform 0.05s linear;
  }
  
  
@@ -477,48 +477,91 @@ function speak(text){
 }
  
 
-function voice(){
+async function voice(){
  const Speech =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
  if(!Speech){
-  alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
+  alert("Voice Input পাওয়া যাচ্ছে না।");
   return;
  }
 
  const orb = document.getElementById("voiceOrb");
- const rec = new Speech();
 
- rec.lang = "bn-IN";
- rec.continuous = false;
- rec.interimResults = true;
+ let stream, audioContext, analyser, frame;
 
- orb.classList.add("active");
- orb.textContent = "🎤";
+ try{
+  stream = await navigator.mediaDevices.getUserMedia({
+   audio:true
+  });
 
- rec.onresult = e=>{
-  let text = "";
+  audioContext = new AudioContext();
+  analyser = audioContext.createAnalyser();
+  analyser.fftSize = 256;
 
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   text += e.results[i][0].transcript;
+  const source = audioContext.createMediaStreamSource(stream);
+  source.connect(analyser);
+
+  const data = new Uint8Array(analyser.fftSize);
+
+  orb.classList.add("active");
+
+  function animate(){
+   analyser.getByteTimeDomainData(data);
+
+   let volume = 0;
+
+   for(let i=0;i<data.length;i++){
+    const v = (data[i]-128)/128;
+    volume += v*v;
+   }
+
+   volume = Math.sqrt(volume/data.length);
+
+   const scale = 1 + Math.min(volume*3,0.35);
+
+   orb.style.transform =
+    `translate(-50%,-50%) scale(${scale})`;
+
+   frame = requestAnimationFrame(animate);
   }
 
-  if(e.results[e.results.length-1].isFinal){
-   input.value = text.trim();
-   if(input.value) send();
+  animate();
+
+  const rec = new Speech();
+  rec.lang = "bn-IN";
+  rec.continuous = false;
+  rec.interimResults = true;
+
+  rec.onresult = e=>{
+   const result = e.results[e.results.length-1];
+
+   if(result.isFinal){
+    input.value = result[0].transcript.trim();
+    if(input.value) send();
+   }
+  };
+
+  rec.onend = cleanup;
+  rec.onerror = cleanup;
+
+  function cleanup(){
+   cancelAnimationFrame(frame);
+   stream.getTracks().forEach(track=>track.stop());
+   audioContext.close();
+
+   orb.classList.remove("active");
+   orb.style.transform =
+    "translate(-50%,-50%) scale(1)";
   }
- };
 
- rec.onerror = e=>{
-  console.log("Voice Error:",e.error);
- };
+  rec.start();
 
- rec.onend = ()=>{
+ }catch(error){
+  alert("Microphone permission দিন।");
   orb.classList.remove("active");
- };
-
- rec.start();
+ }
 }
  
 
