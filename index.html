@@ -281,6 +281,42 @@ header{
   opacity:0;
  }
 }
+ #voiceOrb.thinking{
+ display:flex;
+ animation:thinkingPulse 0.8s ease-in-out infinite alternate;
+}
+
+#voiceOrb.thinking::before{
+ animation:orbRotate 1s linear infinite;
+}
+
+@keyframes thinkingPulse{
+ from{
+  box-shadow:0 0 15px #287bff;
+  filter:brightness(1);
+ }
+ to{
+  box-shadow:0 0 55px #a78bfa,0 0 85px #287bff;
+  filter:brightness(1.6);
+ }
+}
+ 
+#voiceOrb.speaking{
+  animation: speakingGlow 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes speakingGlow{
+  from{
+    transform:translate(-50%,-50%) scale(1);
+    box-shadow:0 0 20px #287bff, 0 0 35px #8b5cf6;
+    filter:brightness(1);
+  }
+  to{
+    transform:translate(-50%,-50%) scale(1.18);
+    box-shadow:0 0 55px #00eaff, 0 0 90px #a78bfa;
+    filter:brightness(1.6);
+  }
+}
  
  
  
@@ -456,6 +492,13 @@ async function send(){
 
  message(q,"user");
 
+ const orb = document.getElementById("voiceOrb");
+
+ // Thinking Animation চালু
+ orb.textContent = "N";
+ orb.classList.add("active");
+ orb.classList.add("thinking");
+
  const loading = message("NANO ভাবছে...","bot");
 
  try{
@@ -479,9 +522,10 @@ async function send(){
      throw new Error("AI উত্তর পাওয়া যায়নি");
    }
 
-   const newMessage = message(answer,"bot");
-loading.remove();
-   speak(answer);
+   loading.remove();
+
+   message(answer,"bot");
+
    history.push({
      role:"assistant",
      content:answer
@@ -489,10 +533,25 @@ loading.remove();
 
    saveMemory();
 
+   // Voice Reply
+   speak(answer);
+
  }catch(e){
    loading.textContent =
      "NANO Error: " + e.message;
+
+ }finally{
+
+   // Thinking Animation বন্ধ
+   orb.classList.remove("thinking");
+   orb.classList.remove("active");
+
+   orb.style.transform =
+     "translate(-50%,-50%) scale(1)";
+
+   orb.style.boxShadow = "";
  }
+
  chat.scrollTop = chat.scrollHeight;
 }
 
@@ -516,6 +575,7 @@ function toggleNanoVoice(){
     nanoVoiceEnabled ? "🔊 Voice ON" : "🔇 Voice OFF";
 }
 
+
 function speak(text){
   if(!nanoVoiceEnabled) return;
 
@@ -526,7 +586,6 @@ function speak(text){
 
   window.speechSynthesis.cancel();
 
-  // NANO নামের উচ্চারণ ঠিক করা
   text = text.replace(/\bNANO AI\b/gi, "ন্যানো এ আই");
   text = text.replace(/\bNANO\b/gi, "ন্যানো");
 
@@ -534,6 +593,20 @@ function speak(text){
   speech.lang = "bn-IN";
   speech.rate = 1;
   speech.pitch = 1;
+
+  const orb = document.getElementById("voiceOrb");
+  orb.classList.add("active");
+  orb.classList.add("speaking");
+
+  speech.onend = () => {
+    orb.classList.remove("speaking");
+    orb.classList.remove("active");
+  };
+
+  speech.onerror = () => {
+    orb.classList.remove("speaking");
+    orb.classList.remove("active");
+  };
 
   window.speechSynthesis.speak(speech);
 }
@@ -570,26 +643,30 @@ async function voice(){
   orb.classList.add("active");
 
   function animate(){
-   analyser.getByteTimeDomainData(data);
+ analyser.getByteTimeDomainData(data);
 
-   let volume = 0;
+ let volume = 0;
 
-   for(let i=0;i<data.length;i++){
-    const v = (data[i]-128)/128;
-    volume += v*v;
-   }
+ for(let i=0;i<data.length;i++){
+  const v = (data[i]-128)/128;
+  volume += v*v;
+ }
 
-   volume = Math.sqrt(volume/data.length);
+ volume = Math.sqrt(volume/data.length);
 
-   const scale = 1 + Math.min(volume*3,0.35);
+ const scale = 1 + Math.min(volume*3,0.35);
 
-   orb.style.transform =
-    `translate(-50%,-50%) scale(${scale})`;
+ orb.style.transform =
+  `translate(-50%,-50%) scale(${scale})`;
 
-   frame = requestAnimationFrame(animate);
-  }
+ orb.style.boxShadow =
+  `0 0 ${20+volume*150}px #287bff,
+   0 0 ${40+volume*200}px #8b5cf6`;
 
-  animate();
+ frame = requestAnimationFrame(animate);
+}
+
+animate();
 
   const rec = new Speech();
   rec.lang = "bn-IN";
