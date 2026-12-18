@@ -405,6 +405,45 @@ header{
 #loginError {
   color: #ff3333;
 }
+ /* WRONG PASSWORD ANIMATION */
+@keyframes loginShake {
+  0%,100% { transform: translateX(0); }
+  20%,60% { transform: translateX(-10px); }
+  40%,80% { transform: translateX(10px); }
+}
+
+@keyframes redGlow {
+  0%,100% { box-shadow: 0 0 15px red; }
+  50% { box-shadow: 0 0 50px red; }
+}
+
+.login-box.wrong {
+  animation: loginShake .4s, redGlow .8s;
+}
+
+.login-box.wrong .login-orb {
+  background: radial-gradient(circle,red,#450000);
+  box-shadow: 0 0 45px red;
+}
+
+/* CINEMATIC LOGIN TRANSITION */
+@keyframes nanoEnter {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+    filter: blur(15px);
+  }
+}
+
+#loginPage.exit {
+  animation: nanoEnter 1s forwards;
+  pointer-events: none;
+}
  
 </style>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1014,11 +1053,29 @@ async function nanoLogin() {
     nanoLoginName = name;
     nanoLoginPassword = password;
 
-    document.getElementById("loginPage").style.display = "none";
+    const page = document.getElementById("loginPage");
+
+page.classList.add("exit");
+
+setTimeout(() => {
+  page.style.display = "none";
+}, 1000);
 
   } catch (e) {
     error.textContent = "WRONG PASSWORD";
+
+    const box = document.querySelector(".login-box");
+
+    box.classList.remove("wrong");
+    void box.offsetWidth;
+    box.classList.add("wrong");
+
+    setTimeout(() => {
+      box.classList.remove("wrong");
+    }, 900);
+
   } finally {
+   
     button.textContent = "LOGIN";
     button.disabled = false;
   }
