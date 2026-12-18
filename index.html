@@ -376,7 +376,15 @@ header{
 <script>
 const API =
 "https://nano-ai-server.ujjwalkhandekar9.workers.dev";
+const NANO_PASSWORD = localStorage.getItem("nano_login_password");
 
+if (!NANO_PASSWORD) {
+  const password = prompt("Enter your NANO AI Password:");
+
+  if (password) {
+    localStorage.setItem("nano_login_password", password);
+  }
+}
 const chat = document.getElementById("chat");
 const input = document.getElementById("question");
 
@@ -504,7 +512,10 @@ async function send(){
  try{
    const response = await fetch(API,{
      method:"POST",
-     headers:{"Content-Type":"application/json"},
+     headers:{
+  "Content-Type":"application/json",
+  "X-NANO-PASSWORD":localStorage.getItem("nano_login_password")
+},
      body:JSON.stringify({
   messages:[
     {
