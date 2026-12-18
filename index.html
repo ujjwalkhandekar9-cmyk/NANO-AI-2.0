@@ -322,13 +322,123 @@ header{
     linear-gradient(rgba(3, 8, 25, 0.35), rgba(3, 8, 25, 0.55)),
     url("nano-bg.jpg") center center / cover no-repeat fixed !important;
  }
- 
+ #loginPage {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg,#050b25,#17104a,#001d45);
+  font-family: Arial,sans-serif;
+}
+
+.login-box {
+  width: 88%;
+  max-width: 360px;
+  padding: 35px 25px;
+  text-align: center;
+  border: 1px solid #397dff;
+  border-radius: 25px;
+  background: rgba(5,15,45,.85);
+  box-shadow: 0 0 35px #164cff;
+}
+
+.login-orb {
+  width: 95px;
+  height: 95px;
+  margin: auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 45px;
+  color: white;
+  background: radial-gradient(circle,#287dff,#111044);
+  box-shadow: 0 0 30px #287dff;
+}
+
+.login-box h2 {
+  color: white;
+  letter-spacing: 5px;
+}
+
+.login-box p {
+  color: #65baff;
+}
+
+.login-box input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 15px;
+  margin: 12px 0;
+  border: 1px solid #397dff;
+  border-radius: 10px;
+  background: #07142e;
+  color: white;
+  outline: none;
+}
+
+.password-box {
+  position: relative;
+}
+
+.password-box button {
+  position: absolute;
+  right: 8px;
+  top: 22px;
+  color: #65baff;
+  background: transparent;
+  border: none;
+}
+
+#loginButton {
+  width: 100%;
+  padding: 15px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-weight: bold;
+  background: linear-gradient(90deg,#126bff,#8b35ff);
+}
+
+#loginError {
+  color: #ff3333;
+}
  
 </style>
  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
+<div id="loginPage">
+  <div class="login-box">
+    <div class="login-orb">N</div>
 
+    <h2>NANO AI</h2>
+    <p>SECURE ACCESS</p>
+
+    <input
+      type="text"
+      id="loginName"
+      placeholder="Enter Your Name"
+    >
+
+    <div class="password-box">
+      <input
+        type="password"
+        id="loginPassword"
+        placeholder="Enter Password"
+      >
+      <button type="button" onclick="togglePassword()">SHOW</button>
+    </div>
+
+    <button id="loginButton" onclick="nanoLogin()">
+      LOGIN
+    </button>
+
+    <p id="loginError"></p>
+  </div>
+</div>
 <header>
 <span>NANO AI</span>
 <button id="clear" onclick="clearMemory()">Memory Delete</button>
@@ -380,15 +490,6 @@ header{
 <script>
 const API =
 "https://nano-ai-server.ujjwalkhandekar9.workers.dev";
-const NANO_PASSWORD = localStorage.getItem("nano_login_password");
-
-if (!NANO_PASSWORD) {
-  const password = prompt("Enter your NANO AI Password:");
-
-  if (password) {
-    localStorage.setItem("nano_login_password", password);
-  }
-}
 const chat = document.getElementById("chat");
 const input = document.getElementById("question");
 
@@ -518,7 +619,8 @@ async function send(){
      method:"POST",
      headers:{
   "Content-Type":"application/json",
-  "X-NANO-PASSWORD":localStorage.getItem("nano_login_password")
+  "X-NANO-NAME": nanoLoginName,
+"X-NANO-PASSWORD": nanoLoginPassword
 },
      body:JSON.stringify({
   messages:[
@@ -672,8 +774,6 @@ function speak(text){
   window.speechSynthesis.speak(speech);
 }
  
-
-
 
 async function voice(){
  const Speech =
@@ -864,6 +964,64 @@ async function readPDF(file){
     reader.onerror = reject;
     reader.readAsArrayBuffer(file);
   });
+}
+ let nanoLoginName = "";
+let nanoLoginPassword = "";
+
+function togglePassword() {
+  const p = document.getElementById("loginPassword");
+
+  p.type = p.type === "password" ? "text" : "password";
+}
+
+async function nanoLogin() {
+  const name = document.getElementById("loginName").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  const error = document.getElementById("loginError");
+  const button = document.getElementById("loginButton");
+
+  if (!name || !password) {
+    error.textContent = "Name and Password required";
+    return;
+  }
+
+  button.textContent = "VERIFYING...";
+  button.disabled = true;
+
+  try {
+    const response = await fetch(
+      "https://nano-ai-server.ujjwalkhandekar9.workers.dev",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-NANO-NAME": name,
+          "X-NANO-PASSWORD": password
+        },
+        body: JSON.stringify({
+          message: "Login verification"
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error("WRONG NAME OR PASSWORD");
+    }
+
+    nanoLoginName = name;
+    nanoLoginPassword = password;
+
+    document.getElementById("loginPage").style.display = "none";
+
+  } catch (e) {
+    error.textContent = "WRONG PASSWORD";
+  } finally {
+    button.textContent = "LOGIN";
+    button.disabled = false;
+  }
 }
  
 </script>
