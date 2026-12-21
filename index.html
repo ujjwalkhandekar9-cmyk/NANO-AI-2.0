@@ -676,6 +676,9 @@ exactMemoryReady.then(async ready => {
  const loading = message("NANO ভাবছে...","bot");
 
  try{
+   const mobileTime = await
+ getMobileDateTime();
+
    const response = await fetch(API,{
      method:"POST",
      headers:{
@@ -687,9 +690,9 @@ exactMemoryReady.then(async ready => {
   messages:[
     {
       role:"system",
-      content:`বর্তমান স্থানীয় তারিখ: ${(await getMobileDateTime()).date}
-বর্তমান স্থানীয় সময়: ${(await getMobileDateTime()).time}
-Time Zone: ${(await getMobileDateTime()).timeZone}
+      content:`বর্তমান স্থানীয় তারিখ: ${mobileTime.date}
+বর্তমান স্থানীয় সময়: ${mobileTime.time}
+Time Zone: ${mobileTime.timeZone}
 
 তারিখ বা সময় জানতে চাইলে এই তথ্য ব্যবহার করবে। অনুমান করে তারিখ বলবে না।`
     },
