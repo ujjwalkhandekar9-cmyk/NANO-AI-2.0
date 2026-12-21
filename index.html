@@ -525,7 +525,7 @@ header{
   <button class="voice-btn" onclick="voice()">🎤</button>
 </footer>
  
-
+<script src="tools/nano_memory.js"></script>
 <script>
 const API =
 "https://nano-ai-server.ujjwalkhandekar9.workers.dev";
@@ -542,7 +542,24 @@ try {
 } catch(e) {
  history = [];
 }
+const exactMemoryReady = (async () => {
+  try {
+    if (localStorage.getItem("nano_exact_migrated") === "1") {
+      return true;
+    }
 
+    for (const item of history) {
+      await saveExactMessage(item.role, item.content);
+    }
+
+    localStorage.setItem("nano_exact_migrated", "1");
+    return true;
+
+  } catch (error) {
+    console.error("NANO Exact Memory Migration:", error);
+    return false;
+  }
+})();
 function saveMemory(){
  history = history.slice(-200);
  localStorage.setItem(
@@ -640,6 +657,11 @@ async function send(){
  input.value = "";
 
  history.push({role:"user",content:q});
+exactMemoryReady.then(async ready => {
+  if (ready) {
+    await saveExactMessage("user", q);
+  }
+});
  saveMemory();
 
  message(q,"user");
@@ -709,7 +731,11 @@ if(askDate || askTime || askDay){
   role:"assistant",
   content:finalAnswer
  });
-
+exactMemoryReady.then(async ready => {
+  if (ready) {
+    await saveExactMessage("assistant", finalAnswer);
+  }
+});
  saveMemory();
  speak(finalAnswer);
  return;
