@@ -782,14 +782,24 @@ exactMemoryReady.then(async ready => {
 
  chat.scrollTop = chat.scrollHeight;
 }
+async function clearMemory(){
+ if(!confirm("সব পুরোনো কথোপকথন মুছবে?")) return;
 
-function clearMemory(){
- if(!confirm("সব পুরোনো কথোপকথন মুছবে?"))return;
+ try {
+   await exactMemoryReady;
+   await deleteExactMemory();
 
- history = [];
- localStorage.removeItem("nano_memory");
- chat.innerHTML = "";
- showWelcome();
+   history = [];
+   localStorage.removeItem("nano_memory");
+   localStorage.removeItem("nano_exact_migrated");
+
+   chat.innerHTML = "";
+   showWelcome();
+
+ } catch(error) {
+   console.error("NANO MEMORY DELETE ERROR:", error);
+   alert("Memory মুছতে সমস্যা হয়েছে।");
+ }
 }
 let nanoVoiceEnabled = true;
 function toggleNanoVoice(){
