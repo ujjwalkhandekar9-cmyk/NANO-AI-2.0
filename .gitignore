@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+*.bak
+*.backup
+*.multipart
+worker-settings.json
+deploy-result.json
+node_modules/
+__pycache__/
+*.pyc
