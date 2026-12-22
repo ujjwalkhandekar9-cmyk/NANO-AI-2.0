@@ -871,101 +871,81 @@ function speak(text){
 }
  
 
-async function voice(){
- const Speech =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
+let nanoRecognition = null;
+let nanoVoiceCaptureActive = false;
 
- if(!Speech){
-  alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না।");
-  return;
- }
+function voice(){
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
- const orb = document.getElementById("voiceOrb");
- const rec = new Speech();
-
- let audioContext;
- let analyser;
- let microphone;
- let animationId;
- let stream;
-
- try{
-  stream = await navigator.mediaDevices.getUserMedia({
-   audio:true
-  });
-
-  audioContext = new AudioContext();
-  analyser = audioContext.createAnalyser();
-  analyser.fftSize = 256;
-
-  microphone = audioContext.createMediaStreamSource(stream);
-  microphone.connect(analyser);
-
-  const data = new Uint8Array(analyser.frequencyBinCount);
-
-  orb.classList.add("active");
-
-  function animate(){
-   analyser.getByteTimeDomainData(data);
-
-   let volume = 0;
-
-   for(let i=0;i<data.length;i++){
-    const v = (data[i]-128)/128;
-    volume += v*v;
-   }
-
-   volume = Math.sqrt(volume/data.length);
-
-   const scale = 1 + Math.min(volume*8,0.7);
-
-   orb.style.transform =
-    `translate(-50%,-50%) scale(${scale})`;
-
-   animationId = requestAnimationFrame(animate);
+  if(!Speech){
+    alert("এই Browser-এ Voice Input পাওয়া যাচ্ছে না। Android Chrome ব্যবহার করো।");
+    return;
   }
 
-  animate();
+  if(nanoVoiceCaptureActive && nanoRecognition){
+    nanoRecognition.stop();
+    return;
+  }
+
+  const orb = document.getElementById("voiceOrb");
+  const rec = new Speech();
+  nanoRecognition = rec;
+  nanoVoiceCaptureActive = true;
+  let finalTranscript = "";
 
   rec.lang = "bn-IN";
   rec.continuous = false;
   rec.interimResults = true;
+  rec.maxAlternatives = 1;
 
-  rec.onresult = e=>{
-   const result = e.results[e.results.length-1];
+  rec.onstart = () => orb.classList.add("active");
 
-   if(result.isFinal){
-    input.value = result[0].transcript.trim();
-    if(input.value) send();
-   }
+  rec.onresult = (event) => {
+    for(let i = event.resultIndex; i < event.results.length; i++){
+      if(event.results[i].isFinal){
+        finalTranscript += event.results[i][0].transcript + " ";
+      }
+    }
   };
 
-  rec.onend = stopOrb;
-
-  rec.onerror = e=>{
-   stopOrb();
-   alert("Voice Error: " + e.error);
+  rec.onerror = (event) => {
+    console.error("NANO VOICE ERROR:", event.error);
+    if(event.error === "not-allowed" || event.error === "service-not-allowed"){
+      alert("Microphone permission চালু করো।");
+    }else if(event.error === "audio-capture"){
+      alert("ফোনের Microphone পাওয়া যাচ্ছে না।");
+    }else if(event.error === "network"){
+      alert("Voice Recognition-এর Network সমস্যা হয়েছে।");
+    }else if(event.error !== "no-speech" && event.error !== "aborted"){
+      alert("Voice Error: " + event.error);
+    }
   };
 
-  function stopOrb(){
-   cancelAnimationFrame(animationId);
-   stream.getTracks().forEach(track=>track.stop());
-   audioContext.close();
+  rec.onend = () => {
+    nanoVoiceCaptureActive = false;
+    if(nanoRecognition === rec) nanoRecognition = null;
+    orb.classList.remove("active");
+    orb.style.transform = "translate(-50%,-50%) scale(1)";
 
-   orb.classList.remove("active");
-   orb.style.transform =
-    "translate(-50%,-50%) scale(1)";
+    const capturedText = finalTranscript.trim();
+    if(capturedText){
+      input.value = capturedText;
+      send();
+    }else{
+      console.log("NANO VOICE: No final speech captured.");
+    }
+  };
+
+  try{
+    rec.start();
+  }catch(error){
+    nanoVoiceCaptureActive = false;
+    nanoRecognition = null;
+    orb.classList.remove("active");
+    console.error("NANO VOICE START ERROR:", error);
+    alert("Voice Capture শুরু করা যায়নি। আবার চেষ্টা করো।");
   }
-
-  rec.start();
-
- }catch(error){
-  alert("Microphone permission দিন।");
-  orb.classList.remove("active");
- }
 }
- 
 
 input.addEventListener("keydown",e=>{
  if(e.key === "Enter")send();
