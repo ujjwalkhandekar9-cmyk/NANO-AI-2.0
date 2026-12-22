@@ -744,6 +744,13 @@ for (let round = 0; round < 4; round++) {
     step => step.type === "function_call"
   );
 
+  console.log("NANO GEMINI DIAGNOSTIC:", JSON.stringify({
+    round: round + 1,
+    httpStatus: geminiResponse.status,
+    stepTypes: returnedSteps.map(step => step.type),
+    functionCalls: functionCalls.map(call => call.name)
+  }));
+
   if (functionCalls.length === 0) {
     reply = returnedSteps
       .filter(step => step.type === "model_output")
@@ -803,6 +810,12 @@ for (let round = 0; round < 4; round++) {
         }
       );
 
+      console.log("NANO BRIDGE DIAGNOSTIC:", JSON.stringify({
+        tool: call.name,
+        endpoint: endpoint,
+        httpStatus: toolResponse.status
+      }));
+
       const toolRaw = await toolResponse.text();
 
       if (!toolResponse.ok) {
@@ -812,6 +825,7 @@ for (let round = 0; round < 4; round++) {
       toolResult = JSON.parse(toolRaw);
 
     } catch (toolError) {
+      console.error("NANO TOOL ERROR:", call.name, toolError.message);
       toolResult = {
         error: toolError.message
       };
