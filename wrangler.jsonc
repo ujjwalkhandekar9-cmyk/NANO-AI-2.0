@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nano-ai-server",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-16",
+  "keep_vars": true,
+  "ai": {
+    "binding": "AI"
+  }
+}
