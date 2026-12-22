@@ -533,6 +533,7 @@ const chat = document.getElementById("chat");
 const input = document.getElementById("question");
 
 let history = [];
+let selectedImage = null;
 
 try {
  history = JSON.parse(
@@ -651,8 +652,14 @@ function loadMemory(){
 }
 
 async function send(){
- const q = input.value.trim();
- if(!q)return;
+ let q = input.value.trim();
+ const imageToSend = selectedImage;
+
+ if(!q && !imageToSend)return;
+
+ if(!q && imageToSend){
+  q = "এই ছবিটি বিশ্লেষণ করো।";
+ }
 
  input.value = "";
 
@@ -687,6 +694,7 @@ exactMemoryReady.then(async ready => {
 "X-NANO-PASSWORD": nanoLoginPassword
 },
      body:JSON.stringify({
+   image: imageToSend || null,
   messages:[
     {
       role:"system",
@@ -772,6 +780,16 @@ exactMemoryReady.then(async ready => {
      "NANO Error: " + e.message;
 
  }finally{
+
+    if(imageToSend){
+      selectedImage = null;
+      const imageInput = document.getElementById("imageUpload");
+      if(imageInput) imageInput.value = "";
+      const preview = document.getElementById("nanoImagePreview");
+      if(preview) preview.remove();
+    }
+
+    // Thinking Animation বন্ধ
 
    // Thinking Animation বন্ধ
    orb.classList.remove("thinking");
@@ -955,30 +973,59 @@ input.addEventListener("keydown",e=>{
 
 loadMemory();
  function handleImageUpload(event){
-  const file = event.target.files[0];
+ const file = event.target.files[0];
+ if(!file) return;
 
-  if(!file) return;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+  alert("JPEG, PNG অথবা WebP ছবি নির্বাচন করো।");
+  event.target.value = "";
+  return;
+ }
 
-  if(!file.type.startsWith("image/")){
-    alert("শুধু ছবি আপলোড করা যাবে");
-    return;
-  }
+ if(file.size > 20 * 1024 * 1024){
+  alert("ছবির আকার সর্বোচ্চ 20 MB হতে পারবে।");
+  event.target.value = "";
+  return;
+ }
 
-  const reader = new FileReader();
+ const reader = new FileReader();
 
-  reader.onload = function(){
-    const image = document.createElement("img");
-    image.src = reader.result;
-    image.style.maxWidth = "200px";
-    image.style.borderRadius = "12px";
-    image.style.display = "block";
+ reader.onload = function(){
+  const dataUrl = reader.result;
 
-    document.getElementById("chat").appendChild(image);
+  selectedImage = {
+   data: dataUrl.split(",")[1],
+   mimeType: file.type
   };
 
-  reader.readAsDataURL(file);
- }
- function toggleUploadMenu(){
+  const oldPreview = document.getElementById("nanoImagePreview");
+  if(oldPreview) oldPreview.remove();
+
+  const preview = document.createElement("div");
+  preview.id = "nanoImagePreview";
+
+  const image = document.createElement("img");
+  image.src = dataUrl;
+  image.style.maxWidth = "200px";
+  image.style.maxHeight = "200px";
+  image.style.objectFit = "contain";
+  image.style.borderRadius = "12px";
+  image.style.display = "block";
+
+  preview.appendChild(image);
+  document.getElementById("chat").appendChild(preview);
+  document.getElementById("chat").scrollTop =
+   document.getElementById("chat").scrollHeight;
+ };
+
+ reader.onerror = function(){
+  alert("ছবি পড়তে সমস্যা হয়েছে।");
+ };
+
+ reader.readAsDataURL(file);
+}
+
+function toggleUploadMenu(){
   const menu = document.getElementById("uploadOptions");
 
   menu.style.display =
