@@ -692,27 +692,55 @@ const nanoHistory = [
 reply = "";
 
 for (let round = 0; round < 4; round++) {
-  const geminiResponse = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/interactions",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY
-      },
-      body: JSON.stringify({
-        model: "gemini-3.8-flash",
-        system_instruction: systemPrompt + clientContext + termuxContext,
-        input: nanoHistory,
-        tools: nanoToolDeclarations,
-        store: false,
-        generation_config: {
-          max_output_tokens: 4096,
-          thinking_level: "high"
+  let geminiResponse;
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      geminiResponse = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({
+            model: "gemini-3.8-flash",
+            system_instruction: systemPrompt + clientContext + termuxContext,
+            input: nanoHistory,
+            tools: nanoToolDeclarations,
+            store: false,
+            generation_config: {
+              max_output_tokens: 4096,
+              thinking_level: "high"
+            }
+          })
         }
-      })
+      );
+    } catch (requestError) {
+      if (attempt === 3) {
+        throw new Error("Gemini network request failed after 3 attempts: " + requestError.message);
+      }
+      console.warn("Gemini network retry:", attempt);
+      await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+      continue;
     }
-  );
+
+    const retryableStatuses = [429, 500, 502, 503, 504];
+
+    if (geminiResponse.ok || !retryableStatuses.includes(geminiResponse.status)) {
+      break;
+    }
+
+    console.warn("Gemini HTTP retry:", JSON.stringify({
+      attempt: attempt,
+      httpStatus: geminiResponse.status
+    }));
+
+    if (attempt < 3) {
+      await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+    }
+  }
 
   const geminiRaw = await geminiResponse.text();
   let geminiData;
