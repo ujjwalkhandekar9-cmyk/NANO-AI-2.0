@@ -606,6 +606,9 @@ IDENTITY RULES:
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             `;
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             let reply = "";
+let nanoToolCallingStartedAt = 0;
+let nanoToolRounds = 0;
+let nanoToolCallingTotalLogged = false;
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               try {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               const conversation = messages.map(m =>
@@ -643,8 +646,7 @@ const nanoHistory = [
 ];
 
 reply = "";
-const nanoToolCallingStartedAt = Date.now();
-let nanoToolRounds = 0;
+nanoToolCallingStartedAt = Date.now();
 
 for (let round = 0; round < 4; round++) {
   nanoToolRounds = round + 1;
@@ -704,19 +706,30 @@ for (let round = 0; round < 4; round++) {
   let geminiData;
 
   try {
-    geminiData = JSON.parse(geminiRaw);
+geminiData = JSON.parse(geminiRaw);
   } catch {
+console.error("NANO GEMINI API ERROR:", JSON.stringify({
+  httpStatus: geminiResponse.status,
+  statusText: geminiResponse.statusText,
+}));
     throw new Error(
       "Gemini returned non-JSON response (HTTP " +
-      geminiResponse.status + "): " + geminiRaw.slice(0, 300)
+      geminiResponse.status + ")"
     );
   }
 
   if (!geminiResponse.ok) {
-    throw new Error(
-      geminiData.error?.message || "Gemini API Error"
-    );
-  }
+console.error("NANO GEMINI API ERROR:", JSON.stringify({
+  httpStatus: geminiResponse.status,
+  statusText: geminiResponse.statusText,
+  errorCode: geminiData.error?.code ?? null,
+  errorStatus: geminiData.error?.status ?? null,
+  errorMessage: geminiData.error?.message || "Gemini API Error"
+}));
+throw new Error(
+  geminiData.error?.message || "Gemini API Error"
+);
+}
 
   const returnedSteps = geminiData.steps || [];
 
@@ -828,12 +841,21 @@ for (let round = 0; round < 4; round++) {
   }
 }
 
-console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({ durationMs: Date.now() - nanoToolCallingStartedAt, rounds: nanoToolRounds }));
 if (!reply.trim()) {
   throw new Error("Gemini returned an empty response");
 }
+console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({ durationMs: Date.now() - nanoToolCallingStartedAt, rounds: nanoToolRounds, outcome: "completed" }));
+nanoToolCallingTotalLogged = true;
 
 } catch (geminiError) {
+if (nanoToolCallingStartedAt && !nanoToolCallingTotalLogged) {
+  console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({
+    durationMs: Date.now() - nanoToolCallingStartedAt,
+    rounds: nanoToolRounds,
+    outcome: "failed"
+  }));
+  nanoToolCallingTotalLogged = true;
+}
 console.error("GEMINI FALLBACK:", geminiError.message);
 
 const result = await env.AI.run(
