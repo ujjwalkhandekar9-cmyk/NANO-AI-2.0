@@ -652,7 +652,7 @@ for (let round = 0; round < 4; round++) {
   nanoToolRounds = round + 1;
   let geminiResponse;
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const geminiRequestStartedAt = Date.now();
       geminiResponse = await fetch(
@@ -663,6 +663,7 @@ for (let round = 0; round < 4; round++) {
             "Content-Type": "application/json",
             "x-goog-api-key": env.GEMINI_API_KEY
           },
+          signal: AbortSignal.timeout(10000),
           body: JSON.stringify({
             model: "gemini-3.8-flash",
             system_instruction: systemPrompt + clientContext,
@@ -678,11 +679,11 @@ for (let round = 0; round < 4; round++) {
       );
       console.log("NANO GEMINI REQUEST TIMING:", JSON.stringify({ attempt, durationMs: Date.now() - geminiRequestStartedAt, httpStatus: geminiResponse.status }));
     } catch (requestError) {
-      if (attempt === 3) {
-        throw new Error("Gemini network request failed after 3 attempts: " + requestError.message);
+      if (attempt === 2) {
+        throw new Error("Gemini network request failed after 2 attempts: " + requestError.message);
       }
       console.warn("Gemini network retry:", attempt);
-      await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+      await new Promise(resolve => setTimeout(resolve, 500 * attempt));
       continue;
     }
 
@@ -697,8 +698,8 @@ for (let round = 0; round < 4; round++) {
       httpStatus: geminiResponse.status
     }));
 
-    if (attempt < 3) {
-      await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+    if (attempt < 2) {
+      await new Promise(resolve => setTimeout(resolve, 500 * attempt));
     }
   }
 
