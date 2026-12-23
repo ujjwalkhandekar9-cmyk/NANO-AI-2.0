@@ -643,12 +643,16 @@ const nanoHistory = [
 ];
 
 reply = "";
+const nanoToolCallingStartedAt = Date.now();
+let nanoToolRounds = 0;
 
 for (let round = 0; round < 4; round++) {
+  nanoToolRounds = round + 1;
   let geminiResponse;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
+      const geminiRequestStartedAt = Date.now();
       geminiResponse = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/interactions",
         {
@@ -670,6 +674,7 @@ for (let round = 0; round < 4; round++) {
           })
         }
       );
+      console.log("NANO GEMINI REQUEST TIMING:", JSON.stringify({ attempt, durationMs: Date.now() - geminiRequestStartedAt, httpStatus: geminiResponse.status }));
     } catch (requestError) {
       if (attempt === 3) {
         throw new Error("Gemini network request failed after 3 attempts: " + requestError.message);
@@ -780,6 +785,7 @@ for (let round = 0; round < 4; round++) {
         throw new Error("Termux Bridge is not configured.");
       }
 
+        const bridgeRequestStartedAt = Date.now();
       const toolResponse = await fetch(
         `${env.TERMUX_BRIDGE_URL}${endpoint}`,
         {
@@ -790,6 +796,7 @@ for (let round = 0; round < 4; round++) {
           signal: AbortSignal.timeout(5000)
         }
       );
+        console.log("NANO BRIDGE TIMING:", JSON.stringify({ tool: call.name, durationMs: Date.now() - bridgeRequestStartedAt, httpStatus: toolResponse.status }));
 
       console.log("NANO BRIDGE DIAGNOSTIC:", JSON.stringify({
         tool: call.name,
@@ -821,6 +828,7 @@ for (let round = 0; round < 4; round++) {
   }
 }
 
+console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({ durationMs: Date.now() - nanoToolCallingStartedAt, rounds: nanoToolRounds }));
 if (!reply.trim()) {
   throw new Error("Gemini returned an empty response");
 }
