@@ -27,6 +27,21 @@ header{
  display:flex;justify-content:space-between;
  align-items:center;font-size:21px;font-weight:bold;
 }
+#nanoLiveStatus{
+ display:flex;
+ justify-content:space-around;
+ flex-wrap:wrap;
+ gap:8px;
+ padding:10px 8px;
+ background:rgba(10,22,45,0.92);
+ border-bottom:1px solid rgba(80,150,255,0.25);
+ font-size:12px;
+}
+.nano-status-item{display:flex;align-items:center;gap:5px;color:#cbd5e1}
+.nano-status-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 7px currentColor}
+.nano-status-dot.online{background:#22c55e;color:#22c55e}
+.nano-status-dot.offline{background:#ef4444;color:#ef4444}
+.nano-status-dot.busy{background:#f59e0b;color:#f59e0b}
 #clear{
  font-size:12px;padding:9px;
  background:#a83242;
@@ -281,7 +296,8 @@ header{
   opacity:0;
  }
 }
- #voiceOrb.thinking{
+ body.nano-thinking-mode #voiceOrb{display:none!important}
+#voiceOrb.thinking{
  display:flex;
  animation:thinkingPulse 0.8s ease-in-out infinite alternate;
 }
@@ -484,6 +500,14 @@ header{
  <button id="voiceToggle" onclick="toggleNanoVoice()">🔊 Voice ON</button>
 </header>
 
+<div id="nanoLiveStatus" aria-live="polite">
+  <span id="nanoThinkingIndicator" style="display:none">® Thinking</span>
+  <div class="nano-status-item"><span id="nanoBackendDot" class="nano-status-dot busy"></span><span>Backend: <strong id="nanoBackendText">Checking</strong></span></div>
+  <div class="nano-status-item"><span id="nanoGeminiDot" class="nano-status-dot busy"></span><span>Gemini: <strong id="nanoGeminiText">Checking</strong></span></div>
+  <div class="nano-status-item"><span id="nanoActivityDot" class="nano-status-dot"></span><span>AI: <strong id="nanoActivityText">Idle</strong></span></div>
+</div>
+
+
 <div id="chat"></div>
 <div id="voiceOrb">
  N
@@ -529,6 +553,37 @@ header{
 <script>
 const API =
 "https://nano-ai-server.ujjwalkhandekar9.workers.dev";
+
+function setNanoStatus(type, status, label) {
+  const dot = document.getElementById("nano" + type + "Dot");
+  const text = document.getElementById("nano" + type + "Text");
+  if (!dot || !text) return;
+  dot.classList.remove("online", "offline", "busy");
+  dot.classList.add(status);
+  text.textContent = label;
+}
+
+async function checkNanoBackend() {
+  try {
+    const response = await fetch(API, { method: "GET" });
+    const data = await response.json();
+    if (!response.ok || data.status !== "online") {
+      throw new Error("Backend offline");
+    }
+    setNanoStatus("Backend", "online", "Online");
+  } catch (error) {
+    setNanoStatus("Backend", "offline", "Offline");
+  }
+}
+
+function setNanoActivity(label, status = "busy") {
+  setNanoStatus("Activity", status, label);
+}
+
+checkNanoBackend();
+setInterval(checkNanoBackend, 30000);
+setNanoActivity("Idle", "online");
+
 const chat = document.getElementById("chat");
 const input = document.getElementById("question");
 
@@ -679,6 +734,9 @@ exactMemoryReady.then(async ready => {
  orb.textContent = "N";
  orb.classList.add("active");
  orb.classList.add("thinking");
+document.body.classList.add("nano-thinking-mode");
+document.getElementById("nanoThinkingIndicator").style.display = "inline";
+ setNanoActivity("Thinking", "busy");
 
  const loading = message("NANO ভাবছে...","bot");
 
@@ -710,6 +768,18 @@ Time Zone: ${mobileTime.timeZone}
    });
 
    const data = await response.json();
+   setNanoActivity("Processing", "busy");
+
+   if (!response.ok) {
+     throw new Error(data.error || "Server error");
+   }
+
+   if (data.aiProvider === "gemini") {
+     setNanoStatus("Gemini", "online", "Connected");
+   } else if (data.aiProvider === "workers_ai_fallback") {
+     setNanoStatus("Gemini", "offline", "Disconnected (Fallback)");
+   }
+
 const d = await getMobileDateTime();
 
 const askDate =
@@ -751,10 +821,6 @@ exactMemoryReady.then(async ready => {
  speak(finalAnswer);
  return;
 }
-   if(!response.ok){
-     throw new Error(data.error || "Server error");
-   }
-
    const answer = data.reply || data.response;
 
    if(!answer){
@@ -776,6 +842,7 @@ exactMemoryReady.then(async ready => {
    speak(answer);
 
  }catch(e){
+   checkNanoBackend();
    loading.textContent =
      "NANO Error: " + e.message;
 
@@ -793,6 +860,9 @@ exactMemoryReady.then(async ready => {
 
    // Thinking Animation বন্ধ
    orb.classList.remove("thinking");
+document.body.classList.remove("nano-thinking-mode");
+document.getElementById("nanoThinkingIndicator").style.display = "none";
+   setNanoActivity("Idle", "online");
    orb.classList.remove("active");
 
    orb.style.transform =

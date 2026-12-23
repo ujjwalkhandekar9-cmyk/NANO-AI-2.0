@@ -606,6 +606,7 @@ IDENTITY RULES:
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             `;
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             let reply = "";
+    let aiProvider = "gemini";
 let nanoToolCallingStartedAt = 0;
 let nanoToolRounds = 0;
 let nanoToolCallingTotalLogged = false;
@@ -858,6 +859,7 @@ if (nanoToolCallingStartedAt && !nanoToolCallingTotalLogged) {
   nanoToolCallingTotalLogged = true;
 }
 console.error("GEMINI FALLBACK:", geminiError.message);
+    aiProvider = "workers_ai_fallback";
 
 const result = await env.AI.run(
 "@cf/zai-org/glm-4.7-flash",
@@ -895,6 +897,7 @@ reply: "NANO এখন উত্তর দিতে পারছে না।"
 
 return json({
 success: true,
+        aiProvider,
 reply: reply.trim(),
 response: reply.trim()
 });
