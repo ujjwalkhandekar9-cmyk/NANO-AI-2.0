@@ -592,12 +592,7 @@ let nanoToolCallingStartedAt = 0;
 let nanoToolRounds = 0;
 let nanoToolCallingTotalLogged = false;
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              try {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              const conversation = messages.map(m =>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  `${m.role === "assistant" ? "Assistant" : "User"}: ${String(m.content || "")}`
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  ).join("\n");
-
-const nanoToolDeclarations = [
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              const nanoToolDeclarations = [
   {
     type: "function",
     name: "get_current_time",
@@ -635,6 +630,13 @@ const nanoToolDeclarations = [
       }
     }
 ];
+
+try {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              const conversation = messages.map(m =>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  `${m.role === "assistant" ? "Assistant" : "User"}: ${String(m.content || "")}`
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  ).join("\n");
+
+
 
 /** @type {any[]} */
 const nanoHistory = [
@@ -918,43 +920,300 @@ console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({ durationMs: Date.now() 
 nanoToolCallingTotalLogged = true;
 
 } catch (geminiError) {
-if (nanoToolCallingStartedAt && !nanoToolCallingTotalLogged) {
-  console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({
-    durationMs: Date.now() - nanoToolCallingStartedAt,
-    rounds: nanoToolRounds,
-    outcome: "failed"
-  }));
-  nanoToolCallingTotalLogged = true;
-}
-console.error("GEMINI FALLBACK:", geminiError.message);
+  if (nanoToolCallingStartedAt && !nanoToolCallingTotalLogged) {
+    console.log("NANO TOOL CALLING TOTAL:", JSON.stringify({
+      durationMs: Date.now() - nanoToolCallingStartedAt,
+      rounds: nanoToolRounds,
+      outcome: "failed"
+    }));
+    nanoToolCallingTotalLogged = true;
+  }
+
+  console.error("GEMINI FALLBACK:", geminiError.message);
+
+  let groqSucceeded = false;
+
+  if (env.GROQ_API_KEY) {
+    try {
+      aiProvider = "groq_secondary";
+
+      send("status", {
+        stage: "groq",
+        text: "Groq Advanced Brain দিয়ে উত্তর তৈরি করছে..."
+      });
+
+      reply = "";
+
+      const groqTools = nanoToolDeclarations.map(tool => ({
+        type: "function",
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters
+        }
+      }));
+
+      const groqMessages = [
+        { role: "system", content: systemPrompt + clientContext },
+        ...messages.map(m => ({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: String(m.content || "")
+        }))
+      ];
+
+      for (let round = 0; round < 4; round++) {
+        const response = await fetch(
+          "https://api.groq.com/openai/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + env.GROQ_API_KEY
+            },
+            signal: AbortSignal.timeout(20000),
+            body: JSON.stringify({
+              model: "openai/gpt-oss-120b",
+              messages: groqMessages,
+              tools: groqTools,
+              tool_choice: "auto",
+              max_completion_tokens: 4096,
+              reasoning_effort: "high"
+            })
+          }
+        );
+
+        const raw = await response.text();
+        let data;
+
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          throw new Error("Groq returned invalid JSON.");
+        }
+
+        if (!response.ok) {
+          throw new Error(
+            data.error?.message || "Groq HTTP " + response.status
+          );
+        }
+
+        const assistant = data.choices?.[0]?.message;
+
+        if (!assistant) {
+          throw new Error("Groq returned an invalid response.");
+        }
+
+        const calls = assistant.tool_calls || [];
+
+        if (!Array.isArray(calls)) {
+          throw new Error("Groq returned invalid tool calls.");
+        }
+
+        for (const call of calls) {
+          if (
+            !call ||
+            call.type !== "function" ||
+            typeof call.id !== "string" ||
+            !call.id.trim() ||
+            typeof call.function?.name !== "string" ||
+            !["search_web", "get_current_time", "get_system_info"].includes(call.function.name) ||
+            typeof call.function.arguments !== "string"
+          ) {
+            throw new Error("Groq returned an invalid tool call.");
+          }
+        }
+
+        if (!calls.length) {
+          reply = typeof assistant.content === "string"
+            ? assistant.content
+            : "";
+          break;
+        }
+
+        if (round === 3) {
+          throw new Error("Groq tool calling round limit reached.");
+        }
+
+        groqMessages.push({
+          role: "assistant",
+          content: assistant.content || null,
+          tool_calls: calls
+        });
+
+        for (const call of calls) {
+          const name = call.function?.name;
+          let result;
+
+          try {
+            let args = call.function?.arguments || "{}";
+            if (typeof args === "string") args = JSON.parse(args);
+
+            if (!args || typeof args !== "object" || Array.isArray(args)) {
+              throw new Error("Invalid tool arguments.");
+            }
+
+            if (name === "search_web") {
+              if (
+                typeof args.query !== "string" ||
+                !args.query.trim() ||
+                Object.keys(args).some(k => k !== "query")
+              ) {
+                throw new Error("Invalid search query.");
+              }
+
+              if (!env.TAVILY_API_KEY) {
+                throw new Error("Web search is not configured.");
+              }
+
+              send("status", {
+                stage: "web_search",
+                text: "ওয়েবে তথ্য খুঁজছে..."
+              });
+
+              const search = await fetch(
+                "https://api.tavily.com/search",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    api_key: env.TAVILY_API_KEY,
+                    query: args.query.trim(),
+                    search_depth: "basic",
+                    max_results: 5,
+                    include_answer: true
+                  }),
+                  signal: AbortSignal.timeout(12000)
+                }
+              );
+
+              if (!search.ok) {
+                throw new Error("Tavily HTTP " + search.status);
+              }
+
+              const found = await search.json();
+
+              result = {
+                answer: found.answer || "",
+                results: Array.isArray(found.results)
+                  ? found.results.slice(0, 5).map(r => ({
+                      title: r.title || "",
+                      url: r.url || "",
+                      content: r.content || "",
+                      published_date: r.published_date || r.date || ""
+                    }))
+                  : []
+              };
+
+              if (!result.answer && !result.results.length) {
+                result.error = "No useful search results were found.";
+              }
+            } else if (
+              name === "get_current_time" ||
+              name === "get_system_info"
+            ) {
+              if (Object.keys(args).length !== 0) {
+                throw new Error("Invalid tool arguments.");
+              }
+
+              if (!env.TERMUX_BRIDGE_URL || !env.TERMUX_BRIDGE_TOKEN) {
+                throw new Error("Termux Bridge is not configured.");
+              }
+
+              const endpoint = name === "get_current_time"
+                ? "/tools/time"
+                : "/tools/system";
+
+              send("status", {
+                stage: "termux",
+                text: name === "get_current_time"
+                  ? "Termux থেকে সময় নিচ্ছে..."
+                  : "Termux থেকে system তথ্য নিচ্ছে..."
+              });
+
+              const bridge = await fetch(
+                `${env.TERMUX_BRIDGE_URL}${endpoint}`,
+                {
+                  method: "GET",
+                  headers: {
+                    "X-NANO-BRIDGE-TOKEN": env.TERMUX_BRIDGE_TOKEN
+                  },
+                  signal: AbortSignal.timeout(5000)
+                }
+              );
+
+              if (!bridge.ok) {
+                throw new Error("Bridge HTTP " + bridge.status);
+              }
+
+              result = await bridge.json();
+            } else {
+              throw new Error("Tool not allowed.");
+            }
+          } catch (toolError) {
+            console.error("NANO GROQ TOOL ERROR:", name, toolError.message);
+            result = { error: toolError.message };
+          }
+
+          groqMessages.push({
+            role: "tool",
+            tool_call_id: call.id,
+            name,
+            content: JSON.stringify(result).slice(0, 12000)
+          });
+        }
+      }
+
+      if (!reply.trim()) {
+        throw new Error("Groq returned an empty response.");
+      }
+
+      groqSucceeded = true;
+
+      console.log("NANO GROQ:", JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        outcome: "completed"
+      }));
+    } catch (groqError) {
+      console.error("GROQ FALLBACK:", groqError.message);
+    }
+  } else {
+    console.error("GROQ FALLBACK: API key not configured.");
+  }
+
+  if (!groqSucceeded) {
     aiProvider = "workers_ai_fallback";
-send("status", { stage: "fallback", text: "বিকল্প AI দিয়ে উত্তর তৈরি করছে..." });
 
-const result = await env.AI.run(
-"@cf/zai-org/glm-4.7-flash",
-{
-messages: [
-{ role: "system", content: systemPrompt + clientContext },
-...messages
-],
-max_tokens: 4096,
-chat_template_kwargs: {
-enable_thinking: false
-}
-}
-);
+    send("status", {
+      stage: "fallback",
+      text: "বিকল্প AI দিয়ে উত্তর তৈরি করছে..."
+    });
 
-if (typeof result === "string") {
-reply = result;
-} else if (result) {
-reply =
-result.response ||
-result.result?.response ||
-result.choices?.[0]?.message?.content ||
-result.output_text ||
-result.text ||
-"";
-}
+    const result = await env.AI.run(
+      "@cf/zai-org/glm-4.7-flash",
+      {
+        messages: [
+          { role: "system", content: systemPrompt + clientContext },
+          ...messages
+        ],
+        max_tokens: 4096,
+        chat_template_kwargs: {
+          enable_thinking: false
+        }
+      }
+    );
+
+    if (typeof result === "string") {
+      reply = result;
+    } else if (result) {
+      reply =
+        result.response ||
+        result.result?.response ||
+        result.choices?.[0]?.message?.content ||
+        result.output_text ||
+        result.text ||
+        "";
+    }
+  }
 }
 
 if (!reply.trim()) {
