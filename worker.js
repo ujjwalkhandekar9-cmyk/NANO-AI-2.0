@@ -1,4 +1,36 @@
 
+function createNanoSSEResponse(run, cors) {
+  const stream = new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder();
+      const send = (event, data) => {
+        controller.enqueue(encoder.encode(
+          `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+        ));
+      };
+      Promise.resolve()
+        .then(() => run(send))
+        .catch(error => {
+          console.error("NANO SSE ERROR:", error.message);
+          send("result", {
+            success: false,
+            error: "Internal server error",
+            reply: "NANO সার্ভারে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।"
+          });
+        })
+        .finally(() => controller.close());
+    }
+  });
+  return new Response(stream, {
+    headers: {
+      ...cors,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive"
+    }
+  });
+}
+
 export default {
   async fetch(request, env) {
       const cors = {
@@ -127,15 +159,9 @@ if (!loginSuccess) {
                                                                                                                                                                                                                                       }, 401);
                                                                                                                                                                                                                                       }
 
-                                                                                                                                      try {
+return createNanoSSEResponse(async send => {
+try {
                                                                                                                                             if (!env.AI) throw new Error("AI Binding পাওয়া যায়নি।");
-
-                                                                                                                                                  if (body.message === "Login verification") {
-                                                                                                                                                      return json({
-                                                                                                                                                          success: true,
-                                                                                                                                                              reply: "Login successful."
-                                                                                                                                                                });
-                                                                                                                                                              }
 
                                                                                                                                                         let messages = [];
 
@@ -169,7 +195,8 @@ let clientContext = "";
                                                                                                                                                                                                                                                                                       }
 
                                                                                                                                                                                                                                                                                             if (!messages.length) {
-                                                                                                                                                                                                                                                                                                    return json({ error: "কোনো প্রশ্ন পাওয়া যায়নি।" }, 400);
+                                                                                                                                                                                                                                                                                                    send("result", { success: false, error: "কোনো প্রশ্ন পাওয়া যায়নি।", reply: "কোনো প্রশ্ন পাওয়া যায়নি।" });
+return;
                                                                                                                                                                                                                                                                                                           }
 
                                                                                                                                                                                                                                                                                                                 const question = messages
@@ -185,6 +212,7 @@ let clientContext = "";
                                                                                                                                                                                                                                                                                                                                                                 let searchInfo = "";
 
                                                                                                                                                                                                                                                                                                                                                                       if (shouldSearch && env.TAVILY_API_KEY) {
+send("status", { stage: "web_search", text: "ওয়েবে তথ্য খুঁজছে..." });
                                                                                                                                                                                                                                                                                                                                                                               try {
                                                                                                                                                                                                                                                                                                                                                                                         const searchResponse = await fetch(
                                                                                                                                                                                                                                                                                                                                                                                                     "https://api.tavily.com/search",
@@ -203,6 +231,9 @@ let clientContext = "";
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         if (searchResponse.ok) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     const data = await searchResponse.json();
+if (Array.isArray(data.results) && data.results.length > 0) {
+send("status", { stage: "website_data", text: "ওয়েবসাইটের তথ্য সংগ্রহ করছে..." });
+}
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 searchInfo = JSON.stringify({
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               answer: data.answer || "",
@@ -647,6 +678,8 @@ const nanoHistory = [
 ];
 
 reply = "";
+let geminiStatusSent = false;
+
 nanoToolCallingStartedAt = Date.now();
 
 for (let round = 0; round < 4; round++) {
@@ -656,6 +689,10 @@ for (let round = 0; round < 4; round++) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const geminiRequestStartedAt = Date.now();
+if (!geminiStatusSent) {
+send("status", { stage: "gemini", text: "Gemini দিয়ে উত্তর তৈরি করছে..." });
+geminiStatusSent = true;
+}
       geminiResponse = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/interactions",
         {
@@ -801,6 +838,10 @@ throw new Error(
       }
 
         const bridgeRequestStartedAt = Date.now();
+send("status", {
+stage: "termux",
+text: call.name === "get_current_time" ? "Termux থেকে সময় নিচ্ছে..." : "Termux থেকে system তথ্য নিচ্ছে..."
+});
       const toolResponse = await fetch(
         `${env.TERMUX_BRIDGE_URL}${endpoint}`,
         {
@@ -860,6 +901,7 @@ if (nanoToolCallingStartedAt && !nanoToolCallingTotalLogged) {
 }
 console.error("GEMINI FALLBACK:", geminiError.message);
     aiProvider = "workers_ai_fallback";
+send("status", { stage: "fallback", text: "বিকল্প AI দিয়ে উত্তর তৈরি করছে..." });
 
 const result = await env.AI.run(
 "@cf/zai-org/glm-4.7-flash",
@@ -889,27 +931,20 @@ result.text ||
 }
 
 if (!reply.trim()) {
-return json({
-error: "AI থেকে উত্তর পাওয়া যায়নি।",
-reply: "NANO এখন উত্তর দিতে পারছে না।"
-}, 502);
+send("result", { success: false, error: "AI থেকে উত্তর পাওয়া যায়নি।", reply: "NANO এখন উত্তর দিতে পারছে না।" });
+return;
 }
 
-return json({
-success: true,
-        aiProvider,
-reply: reply.trim(),
-response: reply.trim()
-});
+send("status", { stage: "finalizing", text: "উত্তর প্রস্তুত করছে..." });
+send("result", { success: true, aiProvider, reply: reply.trim(), response: reply.trim() });
+return;
 
 } catch (error) {
 console.error("NANO ERROR:", error.message);
 
-return json({
-success: false,
-error: "Internal server error",
-reply: "NANO সার্ভারে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।"
-}, 500);
+send("result", { success: false, error: "Internal server error", reply: "NANO সার্ভারে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।" });
+return;
 }
-}
+}, cors);
+ }
 };

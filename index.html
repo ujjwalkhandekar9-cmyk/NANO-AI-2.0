@@ -27,21 +27,9 @@ header{
  display:flex;justify-content:space-between;
  align-items:center;font-size:21px;font-weight:bold;
 }
-#nanoLiveStatus{
- display:flex;
- justify-content:space-around;
- flex-wrap:wrap;
- gap:8px;
- padding:10px 8px;
- background:rgba(10,22,45,0.92);
- border-bottom:1px solid rgba(80,150,255,0.25);
- font-size:12px;
-}
-.nano-status-item{display:flex;align-items:center;gap:5px;color:#cbd5e1}
-.nano-status-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 7px currentColor}
-.nano-status-dot.online{background:#22c55e;color:#22c55e}
-.nano-status-dot.offline{background:#ef4444;color:#ef4444}
-.nano-status-dot.busy{background:#f59e0b;color:#f59e0b}
+.nano-activity{display:flex;align-items:center;gap:10px;min-height:24px;color:#cbd5e1;font-size:13px}
+.nano-activity-ring{width:15px;height:15px;flex:0 0 15px;border:2px solid rgba(100,160,255,.25);border-top-color:#60a5fa;border-radius:50%;animation:nanoSpin .8s linear infinite}
+@keyframes nanoSpin{to{transform:rotate(360deg)}}
 #clear{
  font-size:12px;padding:9px;
  background:#a83242;
@@ -500,10 +488,7 @@ header{
  <button id="voiceToggle" onclick="toggleNanoVoice()">🔊 Voice ON</button>
 </header>
 
-<div id="nanoLiveStatus" aria-live="polite">
-  <span id="nanoThinkingIndicator" style="display:none">® Thinking</span>
-  <div class="nano-status-item"><span id="nanoBackendDot" class="nano-status-dot busy"></span><span>Backend: <strong id="nanoBackendText">Checking</strong></span></div>
-  <div class="nano-status-item"><span id="nanoGeminiDot" class="nano-status-dot busy"></span><span>Gemini: <strong id="nanoGeminiText">Checking</strong></span></div>
+<div class="nano-status-item"><span id="nanoGeminiDot" class="nano-status-dot busy"></span><span>Gemini: <strong id="nanoGeminiText">Checking</strong></span></div>
   <div class="nano-status-item"><span id="nanoActivityDot" class="nano-status-dot"></span><span>AI: <strong id="nanoActivityText">Idle</strong></span></div>
 </div>
 
@@ -553,36 +538,6 @@ header{
 <script>
 const API =
 "https://nano-ai-server.ujjwalkhandekar9.workers.dev";
-
-function setNanoStatus(type, status, label) {
-  const dot = document.getElementById("nano" + type + "Dot");
-  const text = document.getElementById("nano" + type + "Text");
-  if (!dot || !text) return;
-  dot.classList.remove("online", "offline", "busy");
-  dot.classList.add(status);
-  text.textContent = label;
-}
-
-async function checkNanoBackend() {
-  try {
-    const response = await fetch(API, { method: "GET" });
-    const data = await response.json();
-    if (!response.ok || data.status !== "online") {
-      throw new Error("Backend offline");
-    }
-    setNanoStatus("Backend", "online", "Online");
-  } catch (error) {
-    setNanoStatus("Backend", "offline", "Offline");
-  }
-}
-
-function setNanoActivity(label, status = "busy") {
-  setNanoStatus("Activity", status, label);
-}
-
-checkNanoBackend();
-setInterval(checkNanoBackend, 30000);
-setNanoActivity("Idle", "online");
 
 const chat = document.getElementById("chat");
 const input = document.getElementById("question");
@@ -706,172 +661,157 @@ function loadMemory(){
  chat.scrollTop = chat.scrollHeight;
 }
 
+function createNanoActivityMessage(initialText){
+  const div=document.createElement("div");
+  div.className="msg bot";
+  const row=document.createElement("div");
+  row.className="nano-activity";
+  const ring=document.createElement("span");
+  ring.className="nano-activity-ring";
+  const label=document.createElement("span");
+  label.className="nano-activity-text";
+  label.textContent=initialText;
+  row.append(ring,label);
+  div.appendChild(row);
+  chat.appendChild(div);
+  chat.scrollTop=chat.scrollHeight;
+  return div;
+}
+
 async function send(){
- let q = input.value.trim();
- const imageToSend = selectedImage;
+  let q=input.value.trim();
+  const imageToSend=selectedImage;
+  if(!q&&!imageToSend)return;
+  if(!q&&imageToSend)q="এই ছবিটি বিশ্লেষণ করো।";
 
- if(!q && !imageToSend)return;
+  input.value="";
+  history.push({role:"user",content:q});
+  exactMemoryReady.then(async ready=>{
+    if(ready)await saveExactMessage("user",q);
+  });
+  saveMemory();
+  message(q,"user");
 
- if(!q && imageToSend){
-  q = "এই ছবিটি বিশ্লেষণ করো।";
- }
+  const orb=document.getElementById("voiceOrb");
+  orb.textContent="N";
+  orb.classList.add("active","thinking");
+  document.body.classList.add("nano-thinking-mode");
+  const loading=createNanoActivityMessage("NANO প্রস্তুতি নিচ্ছে...");
 
- input.value = "";
-
- history.push({role:"user",content:q});
-exactMemoryReady.then(async ready => {
-  if (ready) {
-    await saveExactMessage("user", q);
-  }
-});
- saveMemory();
-
- message(q,"user");
-
- const orb = document.getElementById("voiceOrb");
-
- // Thinking Animation চালু
- orb.textContent = "N";
- orb.classList.add("active");
- orb.classList.add("thinking");
-document.body.classList.add("nano-thinking-mode");
-document.getElementById("nanoThinkingIndicator").style.display = "inline";
- setNanoActivity("Thinking", "busy");
-
- const loading = message("NANO ভাবছে...","bot");
-
- try{
-   const mobileTime = await
- getMobileDateTime();
-
-   const response = await fetch(API,{
-     method:"POST",
-     headers:{
-  "Content-Type":"application/json",
-  "X-NANO-NAME": nanoLoginName,
-"X-NANO-PASSWORD": nanoLoginPassword
-},
-     body:JSON.stringify({
-   image: imageToSend || null,
-  messages:[
-    {
-      role:"system",
-      content:`বর্তমান স্থানীয় তারিখ: ${mobileTime.date}
+  try{
+    const mobileTime=await getMobileDateTime();
+    const response=await fetch(API,{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "X-NANO-NAME":nanoLoginName,
+        "X-NANO-PASSWORD":nanoLoginPassword
+      },
+      body:JSON.stringify({
+        image:imageToSend||null,
+        messages:[
+          {
+            role:"system",
+            content:`বর্তমান স্থানীয় তারিখ: ${mobileTime.date}
 বর্তমান স্থানীয় সময়: ${mobileTime.time}
 Time Zone: ${mobileTime.timeZone}
-
 তারিখ বা সময় জানতে চাইলে এই তথ্য ব্যবহার করবে। অনুমান করে তারিখ বলবে না।`
-    },
-    ...history.slice(-200)
-  ]
-})
-   });
+          },
+          ...history.slice(-200)
+        ]
+      })
+    });
 
-   const data = await response.json();
-   setNanoActivity("Processing", "busy");
+    let data=null;
+    const contentType=response.headers.get("content-type")||"";
 
-   if (!response.ok) {
-     throw new Error(data.error || "Server error");
-   }
-
-   if (data.aiProvider === "gemini") {
-     setNanoStatus("Gemini", "online", "Connected");
-   } else if (data.aiProvider === "workers_ai_fallback") {
-     setNanoStatus("Gemini", "offline", "Disconnected (Fallback)");
-   }
-
-const d = await getMobileDateTime();
-
-const askDate =
- /date today|today's date|what date|আজ কত তারিখ|আজকের তারিখ/i.test(q);
-
-const askTime =
- /what time|current time|time now|এখন কয়টা|এখন কয়টা|বর্তমান সময়|বর্তমান সময়/i.test(q);
-
-const askDay =
- /what day|which day|আজ কী বার|আজ কি বার|আজকের বার/i.test(q);
-
-if(askDate || askTime || askDay){
-
- let result = "";
-
- if(askDate || askDay){
-  result += "আজ " + d.date + "। ";
- }
-
- if(askTime){
-  result += "এখন সময় " + d.time + "। ";
- }
-
- const finalAnswer = result.trim();
-
- loading.remove();
- message(finalAnswer,"bot");
-
- history.push({
-  role:"assistant",
-  content:finalAnswer
- });
-exactMemoryReady.then(async ready => {
-  if (ready) {
-    await saveExactMessage("assistant", finalAnswer);
-  }
-});
- saveMemory();
- speak(finalAnswer);
- return;
-}
-   const answer = data.reply || data.response;
-
-   if(!answer){
-     throw new Error("AI উত্তর পাওয়া যায়নি");
-   }
-
-   loading.remove();
-
-   message(answer,"bot");
-
-   history.push({
-     role:"assistant",
-     content:answer
-   });
-
-   saveMemory();
-
-   // Voice Reply
-   speak(answer);
-
- }catch(e){
-   checkNanoBackend();
-   loading.textContent =
-     "NANO Error: " + e.message;
-
- }finally{
-
-    if(imageToSend){
-      selectedImage = null;
-      const imageInput = document.getElementById("imageUpload");
-      if(imageInput) imageInput.value = "";
-      const preview = document.getElementById("nanoImagePreview");
-      if(preview) preview.remove();
+    if(!contentType.includes("text/event-stream")){
+      const errorData=await response.json();
+      throw new Error(errorData.reply||errorData.error||"Server error");
     }
 
-    // Thinking Animation বন্ধ
+    if(!response.ok)throw new Error("Server error");
+    if(!response.body)throw new Error("SSE stream পাওয়া যায়নি");
 
-   // Thinking Animation বন্ধ
-   orb.classList.remove("thinking");
-document.body.classList.remove("nano-thinking-mode");
-document.getElementById("nanoThinkingIndicator").style.display = "none";
-   setNanoActivity("Idle", "online");
-   orb.classList.remove("active");
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer="";
 
-   orb.style.transform =
-     "translate(-50%,-50%) scale(1)";
+    function handleSSEBlock(block){
+      let eventName="message";
+      const dataLines=[];
+      for(const line of block.split(/\r?\n/)){
+        if(line.startsWith("event:"))eventName=line.slice(6).trim();
+        else if(line.startsWith("data:"))dataLines.push(line.slice(5).trim());
+      }
+      if(!dataLines.length)return;
+      const payload=JSON.parse(dataLines.join("\n"));
 
-   orb.style.boxShadow = "";
- }
+      if(eventName==="status"){
+        const label=loading.querySelector(".nano-activity-text");
+        if(label&&payload.text)label.textContent=payload.text;
+      }else if(eventName==="result"){
+        data=payload;
+      }
+    }
 
- chat.scrollTop = chat.scrollHeight;
+    while(true){
+      const chunk=await reader.read();
+      if(chunk.done)break;
+      buffer+=decoder.decode(chunk.value,{stream:true});
+      const blocks=buffer.split(/\r?\n\r?\n/);
+      buffer=blocks.pop();
+      for(const block of blocks)handleSSEBlock(block);
+    }
+
+    buffer+=decoder.decode();
+    if(buffer.trim())handleSSEBlock(buffer);
+
+    if(!data)throw new Error("AI থেকে final response পাওয়া যায়নি");
+    if(!data.success)throw new Error(data.reply||data.error||"AI উত্তর পাওয়া যায়নি");
+
+    const d=await getMobileDateTime();
+    const askDate=/date today|today's date|what date|আজ কত তারিখ|আজকের তারিখ/i.test(q);
+    const askTime=/what time|current time|time now|এখন কয়টা|এখন কয়টা|বর্তমান সময়|বর্তমান সময়/i.test(q);
+    const askDay=/what day|which day|আজ কী বার|আজ কি বার|আজকের বার/i.test(q);
+
+    let answer=data.reply||data.response;
+    if(askDate||askTime||askDay){
+      let result="";
+      if(askDate||askDay)result+="আজ "+d.date+"। ";
+      if(askTime)result+="এখন সময় "+d.time+"। ";
+      answer=result.trim();
+    }
+
+    if(!answer)throw new Error("AI উত্তর পাওয়া যায়নি");
+
+    loading.remove();
+    message(answer,"bot");
+    history.push({role:"assistant",content:answer});
+    exactMemoryReady.then(async ready=>{
+      if(ready)await saveExactMessage("assistant",answer);
+    });
+    saveMemory();
+    speak(answer);
+
+  }catch(e){
+    if(loading.isConnected)loading.remove();
+    message("NANO Error: "+e.message,"bot");
+  }finally{
+    if(imageToSend){
+      selectedImage=null;
+      const imageInput=document.getElementById("imageUpload");
+      if(imageInput)imageInput.value="";
+      const preview=document.getElementById("nanoImagePreview");
+      if(preview)preview.remove();
+    }
+    orb.classList.remove("thinking");
+    document.body.classList.remove("nano-thinking-mode");
+    orb.classList.remove("active");
+    orb.style.transform="translate(-50%,-50%) scale(1)";
+    orb.style.boxShadow="";
+    chat.scrollTop=chat.scrollHeight;
+  }
 }
 async function clearMemory(){
  if(!confirm("সব পুরোনো কথোপকথন মুছবে?")) return;
