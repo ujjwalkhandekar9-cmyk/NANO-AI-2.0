@@ -32,7 +32,7 @@ function createNanoSSEResponse(run, cors) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
       const cors = {
             "Access-Control-Allow-Origin": "*",
                   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
@@ -120,35 +120,21 @@ const ipAddress =
                                                                                                                                                                                 "\nBrowser: " + browserInfo +
                                                                                                                                                                                   "\nDate & Time: " + loginTime;
 
-                                                                                                                                                     try {
-                                                                                                                                                        const tgResponse = await fetch(
-                                                                                                                                                            "https://api.telegram.org/bot" +
-                                                                                                                                                                env.TELEGRAM_BOT_TOKEN +
-                                                                                                                                                                    "/sendMessage",
-                                                                                                                                                                        {
-                                                                                                                                                                              method: "POST",
-                                                                                                                                                                                    headers: {
-                                                                                                                                                                                            "Content-Type": "application/json"
-                                                                                                                                                                                                  },
-                                                                                                                                                                                                        body: JSON.stringify({
-                                                                                                                                                                                                                chat_id: env.TELEGRAM_CHAT_ID,
-                                                                                                                                                                                                                        text: fullAlertMessage
-                                                                                                                                                                                                                              })
-                                                                                                                                                                                                                                  }
-                                                                                                                                                                                                                                    );
-
-                                                                                                                                                                                                                                      const tgData = await tgResponse.json();
-
-                                                                                                                                                                                                                                        console.log("TELEGRAM STATUS:", tgResponse.status);
-                                                                                                                                                                                                                                          console.log("TELEGRAM RESULT:", JSON.stringify(tgData));
-
-                                                                                                                                                                                                                                            if (!tgData.ok) {
-                                                                                                                                                                                                                                                console.error("TELEGRAM FAILED:", tgData.description);
-                                                                                                                                                                                                                                                  }
-
-                                                                                                                                                                                                                                                  } catch (e) {
-                                                                                                                                                                                                                                                    console.error("Telegram Alert Error:", e.message);
-                                                                                                                                                                                                                                                    }
+ctx.waitUntil((async () => {
+try {
+const tgResponse = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: fullAlertMessage })
+});
+const tgData = await tgResponse.json();
+console.log("TELEGRAM STATUS:", tgResponse.status);
+console.log("TELEGRAM RESULT:", JSON.stringify(tgData));
+if (!tgData.ok) console.error("TELEGRAM FAILED:", tgData.description);
+} catch (e) {
+console.error("Telegram Alert Error:", e.message);
+}
+})());
 
 }
 if (!loginSuccess) {
