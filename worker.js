@@ -193,53 +193,7 @@ return;
                                                                                                                                                                                                                                                                                                                         .filter(m => m.role === "user")
                                                                                                                                                                                                                                                                                                                                 .at(-1).content.trim();
 
-                                                                                                                                                                                                                                                                                                                                      // Search only when the user clearly requests current information
-                                                                                                                                                                                                                                                                                                                                            const searchPattern =
-                                                                                                                                                                                                                                                                                                                                                    /\b(search|google|internet|web search|latest|today|now|current|recent|breaking news|news|weather|forecast|live score|stock price|share price|exchange rate)\b|খবর|আজকের|সর্বশেষ|এখনকার|বর্তমান|লাইভ|ইন্টারনেটে খোঁজ|অনলাইনে খোঁজ|সার্চ কর|খুঁজে দাও|দাম কত|আবহাওয়া|আবহাওয়া|আজকের আবহাওয়া|আজকের আবহাওয়া/i;
-
-                                                                                                                                                                                                                                                                                                                                                          const shouldSearch = searchPattern.test(question);
-
-                                                                                                                                                                                                                                                                                                                                                                let searchInfo = "";
-
-                                                                                                                                                                                                                                                                                                                                                                      if (shouldSearch && env.TAVILY_API_KEY) {
-send("status", { stage: "web_search", text: "ওয়েবে তথ্য খুঁজছে..." });
-                                                                                                                                                                                                                                                                                                                                                                              try {
-                                                                                                                                                                                                                                                                                                                                                                                        const searchResponse = await fetch(
-                                                                                                                                                                                                                                                                                                                                                                                                    "https://api.tavily.com/search",
-                                                                                                                                                                                                                                                                                                                                                                                                                {
-                                                                                                                                                                                                                                                                                                                                                                                                                              method: "POST",
-                                                                                                                                                                                                                                                                                                                                                                                                                                            headers: { "Content-Type": "application/json" },
-                                                                                                                                                                                                                                                                                                                                                                                                                                                          body: JSON.stringify({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                          api_key: env.TAVILY_API_KEY,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          query: question,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          search_depth: "basic",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          max_results: 5,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          include_answer: true
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        })
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              );
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if (searchResponse.ok) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    const data = await searchResponse.json();
-if (Array.isArray(data.results) && data.results.length > 0) {
-send("status", { stage: "website_data", text: "ওয়েবসাইটের তথ্য সংগ্রহ করছে..." });
-}
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                searchInfo = JSON.stringify({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              answer: data.answer || "",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            results: (data.results || []).map(r => ({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            title: r.title,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            content: r.content,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            url: r.url
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          }))
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      });
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                } else {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            console.error("Tavily error:", searchResponse.status);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              } catch (e) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        console.error("Search error:", e.message);
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      }
+let searchInfo = "";
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             const systemPrompt = `
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             You are NANO AI, a personal AI assistant.
@@ -623,7 +577,13 @@ IDENTITY RULES:
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             Always follow the language of the user's latest question.
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ${searchInfo ? "WEB SEARCH RESULTS:\n" + searchInfo : "No web search was requested or performed."}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            SMART WEB SEARCH:
+- Use the search_web tool whenever the user asks for current, recent, live, trending, or externally sourced information.
+- This includes today's gold and silver prices, market values, news, weather, live information, trending topics, and YouTube videos or Shorts.
+- Use the user's actual search query. Do not invent search results, facts, or URLs.
+- Base current-information answers on the returned search results. Include relevant source URLs in your answer.
+- If search fails or returns no useful results, clearly say that the information could not be verified.
+- Do not claim that a search was performed unless the search_web tool was actually called.
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             `;
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             let reply = "";
@@ -657,9 +617,26 @@ const nanoToolDeclarations = [
       properties: {},
       additionalProperties: false
     }
-  }
+  },
+    {
+      type: "function",
+      name: "search_web",
+      description: "Searches the live web using Tavily for current facts, gold and silver prices, market information, news, trending topics, YouTube videos or Shorts, and other externally sourced information. Never invent results or URLs.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "A clear web search query."
+          }
+        },
+        required: ["query"],
+        additionalProperties: false
+      }
+    }
 ];
 
+/** @type {any[]} */
 const nanoHistory = [
   {
     type: "user_input",
@@ -804,16 +781,75 @@ throw new Error(
         args = JSON.parse(args);
       }
 
-      if (
-        !args ||
-        typeof args !== "object" ||
-        Array.isArray(args) ||
-        Object.keys(args).length !== 0
-      ) {
-        throw new Error("Invalid tool arguments.");
-      }
+if (call.name === "search_web") {
+  if (
+    !args ||
+    typeof args !== "object" ||
+    Array.isArray(args) ||
+    typeof args.query !== "string" ||
+    !args.query.trim() ||
+    Object.keys(args).some(key => key !== "query")
+  ) {
+    throw new Error("Invalid search query.");
+  }
 
-      let endpoint;
+  if (!env.TAVILY_API_KEY) {
+    throw new Error("Web search is not configured.");
+  }
+
+  send("status", {
+    stage: "web_search",
+    text: "ওয়েবে তথ্য খুঁজছে..."
+  });
+
+  const searchResponse = await fetch(
+    "https://api.tavily.com/search",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: env.TAVILY_API_KEY,
+        query: args.query.trim(),
+        search_depth: "basic",
+        max_results: 5,
+        include_answer: true
+      }),
+      signal: AbortSignal.timeout(12000)
+    }
+  );
+
+  if (!searchResponse.ok) {
+    throw new Error("Tavily returned HTTP " + searchResponse.status);
+  }
+
+  const data = await searchResponse.json();
+
+  toolResult = {
+    answer: data.answer || "",
+    results: Array.isArray(data.results)
+      ? data.results.slice(0, 5).map(r => ({
+          title: r.title || "",
+          url: r.url || "",
+          content: r.content || "",
+          published_date: r.published_date || r.date || ""
+        }))
+      : []
+  };
+
+  if (!toolResult.answer && toolResult.results.length === 0) {
+    toolResult.error = "No useful search results were found.";
+  }
+} else {
+  if (
+    !args ||
+    typeof args !== "object" ||
+    Array.isArray(args) ||
+    Object.keys(args).length !== 0
+  ) {
+    throw new Error("Invalid tool arguments.");
+  }
+
+        let endpoint;
 
       if (call.name === "get_current_time") {
         endpoint = "/tools/time";
@@ -858,6 +894,7 @@ text: call.name === "get_current_time" ? "Termux থেকে সময় নি�
 
       toolResult = JSON.parse(toolRaw);
 
+        }
     } catch (toolError) {
       console.error("NANO TOOL ERROR:", call.name, toolError.message);
       toolResult = {
