@@ -145,6 +145,10 @@ if (!loginSuccess) {
                                                                                                                                                                                                                                       }, 401);
                                                                                                                                                                                                                                       }
 
+if (isLoginVerification) {
+  return json({ success: true, reply: "Login successful" });
+}
+
 return createNanoSSEResponse(async send => {
 try {
                                                                                                                                             if (!env.AI) throw new Error("AI Binding পাওয়া যায়নি।");
